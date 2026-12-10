@@ -6,6 +6,7 @@ from app.errors import error, install_handlers
 from app.events import router as events_router
 from app.health import router
 from app.landing_pages import router as landing_pages_router
+from app.management import router as management_router
 from app.organizations import router as organization_router
 from app.publishing import router as publishing_router
 from app.registration_forms import router as registration_forms_router
@@ -41,6 +42,8 @@ app.include_router(tickets_router)
 app.include_router(publishing_router)
 
 app.include_router(registrations_router)
+
+app.include_router(management_router)
 
 
 @app.middleware("http")
