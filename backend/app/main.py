@@ -7,6 +7,7 @@ from app.events import router as events_router
 from app.health import router
 from app.landing_pages import router as landing_pages_router
 from app.organizations import router as organization_router
+from app.registration_forms import router as registration_forms_router
 
 app = FastAPI(
     title="EventFlow",
@@ -29,6 +30,8 @@ app.include_router(events_router)
 app.include_router(dashboard_router)
 
 app.include_router(landing_pages_router)
+
+app.include_router(registration_forms_router)
 
 
 @app.middleware("http")

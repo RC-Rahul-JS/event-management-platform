@@ -90,3 +90,22 @@ class EventLandingPage(Base):
         onupdate=utc_now_naive,
         server_default=func.now(),
     )
+
+
+class EventRegistrationForm(Base):
+    __tablename__ = "event_registration_forms"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), unique=True
+    )
+    fields: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+        server_default=func.now(),
+    )
