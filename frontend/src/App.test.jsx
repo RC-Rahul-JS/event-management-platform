@@ -756,3 +756,105 @@ it("displays real registration counts and recent registrations on dashboard", as
   expect(screen.getByText("Asha Verma")).toBeTruthy();
   expect(screen.getByText(/4 registered/)).toBeTruthy();
 });
+
+it("renders event management statistics, chart, participant search/details, CSV export, and cancel action", async () => {
+  let eventStatus = "published";
+  const statsPayload = () => ({
+    event: { ...sampleDashboard.upcoming_events[0], slug: "spring-showcase", status: eventStatus, registrations_count: 2 },
+    total_registrations: 2,
+    max_registrations: 100,
+    event_remaining: 98,
+    categories: [
+      { id: 1, event_id: 11, name: "General Admission", capacity: 60, is_free: true, registered_count: 2, remaining: 58, available: true },
+    ],
+    availability: { state: "open", message: "Free registration is open.", accepting_registrations: true },
+    registrations_over_time: [
+      { date: "2026-12-08", count: 1 },
+      { date: "2026-12-09", count: 0 },
+      { date: "2026-12-10", count: 1 },
+    ],
+    recent_registrations: [
+      {
+        id: 21,
+        registration_id: "EF-2026-11223344",
+        ticket_category_id: 1,
+        ticket_category_name: "General Admission",
+        participant_name: "Asha Verma",
+        participant_email: "asha@example.com",
+        participant_phone: "9876543210",
+        email_status: "sent",
+        created_at: "2026-12-10T10:15:00",
+      },
+    ],
+    public_path: "/event/spring-showcase",
+  });
+
+  vi.spyOn(api, "get").mockImplementation(async (path, config) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/statistics") return { data: statsPayload() };
+    if (path === "/events/11/participants") {
+      const searchVal = (config?.params?.search || "").toLowerCase();
+      const all = statsPayload().recent_registrations;
+      const filtered = searchVal
+        ? all.filter((p) => p.participant_name.toLowerCase().includes(searchVal))
+        : all;
+      return {
+        data: {
+          total_count: all.length,
+          filtered_count: filtered.length,
+          participants: filtered,
+        },
+      };
+    }
+    if (path === "/events/11/participants/21") {
+      return {
+        data: {
+          ...statsPayload().recent_registrations[0],
+          submitted_fields: [
+            { id: "full_name", label: "Full Name", type: "short_text", value: "Asha Verma" },
+            { id: "tracks", label: "Tracks", type: "checkbox", value: ["AI", "Cloud"] },
+          ],
+          raw_answers: { full_name: "Asha Verma", tracks: ["AI", "Cloud"] },
+        },
+      };
+    }
+    return { data: {} };
+  });
+
+  const post = vi.spyOn(api, "post").mockImplementation(async (path) => {
+    if (path === "/events/11/cancel") {
+      eventStatus = "cancelled";
+      return { data: { event: { ...sampleDashboard.upcoming_events[0], status: "cancelled" } } };
+    }
+    return { data: {} };
+  });
+
+  visit("/events/11/manage");
+  expect(await screen.findByRole("img", { name: "Registrations over time chart" })).toBeTruthy();
+  expect(screen.getByText("98")).toBeTruthy();
+  expect(screen.getByText("EF-2026-11223344")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Search participants"), {
+    target: { value: "asha" },
+  });
+  const csvLink = screen.getAllByRole("link", { name: "Export CSV" })[0];
+  expect(csvLink.getAttribute("href")).toContain("/api/events/11/participants/export?search=asha");
+
+  const viewDetailsBtn = await screen.findByRole("button", { name: "View Details" });
+  fireEvent.click(viewDetailsBtn);
+  expect(await screen.findByText("Submitted Registration Form Answers")).toBeTruthy();
+  expect(screen.getByText("AI")).toBeTruthy();
+  expect(screen.getByText("Cloud")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel Event" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("Cancel event?");
+  fireEvent.click(screen.getByRole("button", { name: "Confirm cancel" }));
+  expect(
+    await screen.findByText(
+      "Event cancelled. Existing participant records were preserved and new registrations are disabled.",
+    ),
+  ).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/events/11/cancel");
+});

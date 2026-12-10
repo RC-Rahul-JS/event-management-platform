@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 06** completes public participant registration (`registrations` with MySQL row-level locking, dynamic answer snapshots, confirmation page, SMTP confirmation emails, real dashboard/ticket counts, and the downloadable PDF + QR code ticket bonus). Event participant management & CSV export arrive in Phase 07.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 07** completes the per-event management dashboard (`/events/{id}/manage`), participant search & filtering, historical detail viewer, formula-safe CSV export, event cancellation, and the registrations-over-time analytics chart bonus.
 
 ## Run on Windows
 
@@ -235,3 +235,19 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 ### Assumptions & known limitations
 - **Published email rule & field mapping:** Published events must keep at least one required `email`-type field in their Registration Form so confirmation emails always have a recipient. Name, email, and phone extraction uses stable field IDs (`full_name`, `email`, `phone`) and field types (`email`, `phone`) rather than editable display labels, storing `NULL` when optional name/phone are omitted.
 - **Scope exclusions:** Full participant table, search/filters, and CSV export belong to Phase 07; attendance/QR check-in scanning and payment gateways remain excluded.
+
+## Phase 07 walkthrough (Event Management Dashboard, Participant Management & Analytics)
+
+### Phase 07 API endpoints (authenticated, owner-checked)
+- `GET /api/events/{event_id}/statistics`: returns live event totals (`total_registrations`, `max_registrations`, `event_remaining`), per-category breakdowns respecting event-wide and category caps, recent registrations, and `registrations_over_time` daily counts (including zero-registration days).
+- `GET /api/events/{event_id}/participants`: supports case-insensitive `search` (participant name, email, phone), `category_id` filter, and `reg_date` filter combined.
+- `GET /api/events/{event_id}/participants/{participant_id}`: returns complete registration details including every submitted dynamic field with historical labels and multi-value checkboxes.
+- `GET /api/events/{event_id}/participants/export`: exports filtered participants to CSV with dynamic form columns, proper RFC-4180 quoting (commas, quotes, newlines), and spreadsheet formula injection protection (`=`, `+`, `-`, `@`, tab, CR prefixed with `'`).
+- `POST /api/events/{event_id}/cancel`: locks the event row, sets `status = 'cancelled'` and `registration_closed = True` (blocking public views and future bookings), and preserves all existing participant registration records.
+
+### Frontend routes & chart bonus
+- `/events/:eventId/manage` (`EventManagementPage`): header actions (**View Public Event** / **Preview Draft**, filtered **Export CSV**), 3 capacity cards, responsive SVG **Registrations Over Time** chart (`RegistrationsOverTimeChart`), **Ticket Category Breakdown**, **Event Management Actions** (with confirmation dialogs for **Cancel Event** and **Delete Event**), searchable/filterable **Registered Participants** table, and **Participant Details** modal.
+
+### Event deletion vs. cancellation policy & known limitations
+- **Cancel vs. Delete:** Cancelling an event (`POST /api/events/{id}/cancel`) removes public availability and prevents future registrations while preserving all participant records and CSV exports; deleting (`DELETE /api/events/{id}`) permanently removes the event, its uploaded media, and cascaded registration rows after confirmation.
+- **Scope exclusions:** Attendance check-in / QR scanning, bulk email campaigns, Excel/PDF participant reports, and payment processing are intentionally omitted.

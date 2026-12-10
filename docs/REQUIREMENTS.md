@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1–8 and the downloadable QR ticket bonus are implemented. Module 9 (participant management dashboard & CSV export) has not started.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. All nine core modules (1–9) plus downloadable QR tickets and registrations-over-time chart bonuses are implemented. Admin module (10) and final verification/polish remain for Phase 08.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -58,25 +58,31 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `28` Pytest tests passed.
 - [x] Frontend checks: `eslint .` passed, `15` Vitest tests passed, and `vite build` succeeded (`118` modules transformed).
 
+## Phase 07 verification
+
+- [x] Verified per-event statistics (`GET /api/events/{id}/statistics`), category & event-wide remaining seats, daily `registrations_over_time` chart (including zero-registration days and empty states), case-insensitive search (name/email/phone), ticket category & registration date filters, historical dynamic participant details (`GET /api/events/{id}/participants/{pid}`), filtered CSV export with RFC-4180 quoting and spreadsheet formula neutralization (`=`, `+`, `-`, `@`), `POST /api/events/{id}/cancel` record preservation, and cross-organization `404` isolation.
+- [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `30` Pytest tests passed.
+- [x] Frontend checks: `eslint .` passed, `16` Vitest tests passed, and `vite build` succeeded.
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
 |---|---|
 | [x] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Login, logout, private dashboard and server-side ownership checks are verified for profiles/logos. Extend isolation tests to events, participants and exports when those modules exist. |
-| [x] 2. Organization dashboard | Real backend summary (`GET /api/dashboard`) computes `total_events`, `active_events` (published upcoming only), chronological `upcoming_events` and `past_events`, `total_registrations: 0`, and `recent_registrations: []`, with quick **Create event** actions. Registration counts will populate once Module 8 ships. |
+| [x] 2. Organization dashboard | Real backend summary (`GET /api/dashboard`) computes live `total_events`, `active_events` (published upcoming only), chronological `upcoming_events` and `past_events`, live `total_registrations`, and `recent_registrations`, with quick **Manage**, **View**, and **Create event** actions. |
 | [x] 3. Event creation | Implemented `POST/GET/PUT/DELETE /api/events` and `/events`, `/events/new`, `/events/{id}`, `/events/{id}/edit` covering `name`, `description`, `category`, `event_date`, `start_time`, `end_time`, `event_type` (`online`/`offline`), `venue`, `online_event_url`, `organizer_name`, `contact_email`, `contact_phone`, optional `banner` and `logo` uploads, and full client/server validation. |
 | [x] 4. Landing page builder • highest priority | Implemented `event_landing_pages`, `GET/PUT /api/events/{id}/landing-page`, image upload/serving endpoints, `LandingPageBuilder` (`/events/{id}/landing-page`), `LandingPagePreview` (`/events/{id}/preview`), and reusable `LandingPageRenderer` with `classic`/`modern` templates, all 7 editable section types, up/down reordering, safe hex colors/fonts, and owner-only draft preview. Public comparison follows Phase 05 publishing. |
 | [x] 5. Dynamic form builder • high priority | Implemented `event_registration_forms`, `GET/PUT /api/events/{id}/registration-form`, `RegistrationFormBuilder` (`/events/{id}/registration-form`), `DynamicRegistrationForm`, and `validate_registration_answers` supporting all 9 field types (`short_text`, `long_text`, `email`, `phone`, `number`, `dropdown`, `radio`, `checkbox`, `date`), custom options, required/email/phone/number/date/choice validation, and automatic embedding inside `LandingPageRenderer` (`#lp-register`). Public submission & historical-answer verification follow Phase 05–06. |
 | [x] 6. Tickets and capacity | Implemented `ticket_categories`, `GET /api/events/{id}/tickets`, `GET/PUT /api/events/{id}/registration-settings`, `POST/PUT/DELETE /api/events/{id}/tickets`, `TicketsPage` (`/events/{id}/tickets`), and reusable `compute_event_availability`/`validate_registration_eligibility` enforcing free categories, event cap, per-category cap, and date windows. Concurrent final-seat booking races follow Phase 06 submission. |
 | [x] 7. Publishing | Implemented unique stable event `slug`, `GET /api/events/{id}/publish-status`, `POST /api/events/{id}/publish|unpublish|registration-close|registration-open`, `PublishPage` (`/events/{id}/publish`), and unauthenticated `GET /api/public/events/{slug}` (+ published-only media) with `PublicEventPage` (`/event/{slug}`) integrating ticket category selection and `DynamicRegistrationForm`. |
 | [x] 8. Participant registration | Implemented `registrations`, `POST /api/public/events/{slug}/register` with MySQL row-level locking, dynamic validation + historical answer snapshot, `GET /api/public/registrations/{receipt_token}`, `ConfirmationPage` (`/registration/{token}`), SMTP confirmation email (`mailer.py`), live `Dashboard` & `TicketsPage` registration counts, and downloadable PDF QR ticket (`ticket_pdf.py`, `EVENTFLOW:{registration_id}` with no PII). |
-| [ ] 9. Event dashboard | Verify total and category counts, seats remaining, full participant details, search by name/email/phone, ticket/date filters and CSV export. Edit event details, page and ticket categories. Test close, publish/unpublish and delete or cancel actions. |
+| [x] 9. Event dashboard | Implemented `EventManagementPage` (`/events/{id}/manage`), `GET /api/events/{id}/statistics`, `GET /api/events/{id}/participants` (search by name/email/phone + ticket category & date filters), `GET /api/events/{id}/participants/{pid}`, filtered CSV export (`/participants/export`) with formula-injection neutralization, `POST /api/events/{id}/cancel`, and edit/publish/unpublish/close/delete management controls. |
 | [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Shell, service checks and account screens exist today. |
 
 ## Bonus and submission
 
 - [ ] Module 10: separate admin login, organizations/events and platform totals, activate/deactivate organizations and take down events.
-- [x] Downloadable QR ticket bonus implemented via `ticket_pdf.py` (`fpdf2` + `qrcode`) and `GET /api/public/registrations/{receipt_token}/ticket.pdf`. Extra event images and video link, multiple templates, drag-and-drop ordering, file upload fields, custom min/max rules, and registration history chart remain pending.
+- [x] Downloadable QR ticket (`ticket_pdf.py`) and registrations-over-time chart (`RegistrationsOverTimeChart` + `build_registrations_timeline`) bonuses implemented. Extra event images and video link, multiple templates, drag-and-drop ordering, file upload fields, and custom min/max rules remain optional.
 - [ ] Individual original work. Documentation, tutorials, libraries and AI help are allowed. Be ready to explain and change the code live. Make meaningful commits after approval, keep secrets private and record assumptions.
 - [ ] Reviewer-accessible GitHub repository and detailed README with stack rationale, setup, env example, database schema or ER diagram, demo organization credentials (and admin credentials if built), implemented/skipped features, known issues and assumptions.
 - [ ] Record a 3–5 minute demo covering signup, event creation, both builders, tickets, publishing, visitor registration, participant list and CSV. Optional live link. Submit through the emailed form before 11 December 2026, 11:59 PM IST. Notify the hiring manager before the deadline if delayed.
