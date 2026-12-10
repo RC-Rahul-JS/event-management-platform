@@ -39,3 +39,23 @@ it("shows service errors and allows a real retry", async () => {
     expect(screen.getAllByText("Connected")).toHaveLength(2),
   );
 });
+
+it("redirects an unauthenticated dashboard visit to sign in", async () => {
+  vi.spyOn(api, "get").mockRejectedValue({ response: { status: 401 } });
+  visit("/dashboard");
+  expect(await screen.findByRole("heading", {name:"Sign in"})).toBeTruthy();
+});
+
+it("submits a login, restores the profile from the server and signs out", async () => {
+  const post = vi.spyOn(api, "post").mockResolvedValue({});
+  vi.spyOn(api, "get").mockResolvedValue({data:{id:5,name:"Drama club",email:"club@example.com"}});
+  visit("/login");
+  fireEvent.change(screen.getByLabelText("Email"), {target:{value:"club@example.com"}});
+  fireEvent.change(screen.getByLabelText("Password"), {target:{value:"test input"}});
+  fireEvent.click(screen.getByRole("button",{name:"Sign in"}));
+  expect(await screen.findByText("Drama club")).toBeTruthy();
+  expect(post.mock.calls[0][0]).toBe("/auth/login");
+  fireEvent.click(screen.getByRole("button",{name:"Sign out"}));
+  expect(await screen.findByRole("heading",{name:"Sign in"})).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/auth/logout");
+});

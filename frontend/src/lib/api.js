@@ -2,6 +2,7 @@ import axios from "axios";
 export const api = axios.create({
   baseURL: "/api",
   withCredentials: true,
+  headers: { "X-EventFlow-Request": "1" },
   timeout: 7000,
 });
 export async function fetchStatus(path, expected) {

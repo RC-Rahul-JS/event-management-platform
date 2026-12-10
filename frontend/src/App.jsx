@@ -3,6 +3,8 @@ import { NavLink, Link, Outlet, Route, Routes } from "react-router-dom";
 import { Button } from "./components/Button";
 import { fetchStatus } from "./lib/api";
 
+import { AccountForm, Dashboard } from "./OrganizationPages";
+
 function Layout() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
@@ -22,10 +24,11 @@ function Layout() {
         </Link>
         <nav
           aria-label="Workspace"
-          className="mt-6 flex gap-2 md:mt-14 md:flex-col"
+          className="mt-6 flex flex-wrap gap-2 md:mt-14 md:flex-col"
         >
           {[
             ["/", "Overview"],
+            ["/dashboard", "Dashboard"],
             ["/status", "System status"],
           ].map(([to, label]) => (
             <NavLink
@@ -73,7 +76,8 @@ function Overview() {
       </Heading>
       <section className="panel">
 
-        <h2 className="text-xl font-semibold">Workspace foundation</h2>
+        <h2 className="text-xl font-semibold">Organization access</h2>
+        <Link className="mt-3 inline-block font-semibold text-primary underline" to="/dashboard">Open your dashboard</Link>
         <p className="mt-2 max-w-lg text-muted">
           Event creation and registration will be available in a later phase.
           You can check the connection to the API and database now.
@@ -164,6 +168,9 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
+          <Route path="login" element={<AccountForm key="login" />} />
+          <Route path="register" element={<AccountForm key="register" register />} />
+          <Route path="dashboard" element={<Dashboard />} />
           <Route path="status" element={<Status />} />
           <Route
             path="*"
