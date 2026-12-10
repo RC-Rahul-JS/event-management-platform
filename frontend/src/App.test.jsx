@@ -3,27 +3,99 @@ import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
 import { api } from "./lib/api";
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
 function visit(url) {
   return render(
-      <MemoryRouter initialEntries={[url]}>
-        <App />
-      </MemoryRouter>,
-
+    <MemoryRouter initialEntries={[url]}>
+      <App />
+    </MemoryRouter>,
   );
 }
-it("opens the authenticated dashboard from the root", async () => {
-  vi.spyOn(api, "get").mockResolvedValue({data:{id:5,name:"Drama club"}});
+
+const sampleOrg = {
+  id: 5,
+  name: "Drama club",
+  email: "club@example.com",
+  phone: "+91 98765 43210",
+  description: "Campus theater group",
+};
+
+const sampleDashboard = {
+  stats: {
+    total_events: 2,
+    active_events: 0,
+    upcoming_count: 1,
+    past_count: 1,
+    total_registrations: 0,
+  },
+  upcoming_events: [
+    {
+      id: 11,
+      organization_id: 5,
+      name: "Spring Showcase",
+      category: "Cultural",
+      event_date: "2026-12-20",
+      start_time: "18:00:00",
+      end_time: "20:00:00",
+      event_type: "offline",
+      venue: "Main Hall",
+      online_event_url: null,
+      status: "draft",
+      organizer_name: "Drama club",
+      contact_email: "club@example.com",
+      contact_phone: "+91 98765 43210",
+      description: "Live performance",
+      has_banner: false,
+      has_logo: false,
+    },
+  ],
+  past_events: [
+    {
+      id: 10,
+      organization_id: 5,
+      name: "Autumn Auditions",
+      category: "Meetup",
+      event_date: "2026-11-01",
+      start_time: "10:00:00",
+      end_time: "12:00:00",
+      event_type: "online",
+      venue: null,
+      online_event_url: "https://meet.example.com/room",
+      status: "draft",
+      organizer_name: "Drama club",
+      contact_email: "club@example.com",
+      contact_phone: "+91 98765 43210",
+      description: "Intro session",
+      has_banner: false,
+      has_logo: false,
+    },
+  ],
+  recent_registrations: [],
+};
+
+it("opens the authenticated dashboard from the root with real event totals", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/dashboard") return { data: sampleDashboard };
+    return { data: {} };
+  });
   visit("/");
-  expect(await screen.findByRole("heading", {name:"Dashboard"})).toBeTruthy();
+  expect(await screen.findByText("Spring Showcase")).toBeTruthy();
+  expect(screen.getByText("Autumn Auditions")).toBeTruthy();
+  expect(screen.getByText("Total events")).toBeTruthy();
+  expect(screen.getByText("Active events")).toBeTruthy();
 });
+
 it("provides a route home from unknown pages", () => {
   visit("/missing");
   expect(screen.getByText("Return to dashboard").getAttribute("href")).toBe("/");
 });
+
 it("shows service errors and allows a real retry", async () => {
   const get = vi
     .spyOn(api, "get")
@@ -35,7 +107,6 @@ it("shows service errors and allows a real retry", async () => {
   get.mockResolvedValue({ data: { status: "ready" } });
   fireEvent.click(screen.getByRole("button", { name: /again for MySQL/ }));
   expect((await screen.findAllByText("Connected")).length).toBeGreaterThan(0);
-  await screen.findByRole("button", { name: /again for MySQL/ });
   await vi.waitFor(() =>
     expect(screen.getAllByText("Connected")).toHaveLength(2),
   );
@@ -44,19 +115,106 @@ it("shows service errors and allows a real retry", async () => {
 it("redirects an unauthenticated dashboard visit to sign in", async () => {
   vi.spyOn(api, "get").mockRejectedValue({ response: { status: 401 } });
   visit("/dashboard");
-  expect(await screen.findByRole("heading", {name:"Sign in"})).toBeTruthy();
+  expect(await screen.findByText("Account access")).toBeTruthy();
 });
 
 it("submits a login, restores the profile from the server and signs out", async () => {
   const post = vi.spyOn(api, "post").mockResolvedValue({});
-  vi.spyOn(api, "get").mockResolvedValue({data:{id:5,name:"Drama club",email:"club@example.com"}});
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/dashboard") return { data: sampleDashboard };
+    return { data: {} };
+  });
   visit("/login");
-  fireEvent.change(screen.getByLabelText("Email"), {target:{value:"club@example.com"}});
-  fireEvent.change(screen.getByLabelText("Password"), {target:{value:"test input"}});
-  fireEvent.click(screen.getByRole("button",{name:"Sign in"}));
-  expect(await screen.findByRole("heading", {name:"Drama club"})).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Email"), {
+    target: { value: "club@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test input" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByText("Spring Showcase")).toBeTruthy();
   expect(post.mock.calls[0][0]).toBe("/auth/login");
-  fireEvent.click(screen.getByRole("button",{name:"Sign out"}));
-  expect(await screen.findByRole("heading",{name:"Sign in"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(await screen.findByText("Account access")).toBeTruthy();
   expect(post).toHaveBeenCalledWith("/auth/logout");
+});
+
+it("validates and saves an event as draft", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path.startsWith("/events")) return { data: sampleDashboard.upcoming_events };
+    return { data: {} };
+  });
+  const post = vi.spyOn(api, "post").mockResolvedValue({
+    data: { id: 22, name: "Winter Workshop" },
+  });
+
+  visit("/events/new");
+  expect(await screen.findByText("Basic Information")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Event name"), {
+    target: { value: "Winter Workshop" },
+  });
+  fireEvent.change(screen.getByLabelText("Category"), {
+    target: { value: "Workshop" },
+  });
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Hands-on stage lighting" },
+  });
+  fireEvent.change(screen.getByLabelText("Event date"), {
+    target: { value: "2026-12-28" },
+  });
+  fireEvent.change(screen.getByLabelText("Start time"), {
+    target: { value: "15:00" },
+  });
+  fireEvent.change(screen.getByLabelText("End time"), {
+    target: { value: "14:00" },
+  });
+  fireEvent.change(screen.getByLabelText("Venue"), {
+    target: { value: "Studio 2" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save as Draft" }));
+  expect(
+    await screen.findByText("End time must be after start time."),
+  ).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText("End time"), {
+    target: { value: "17:00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save as Draft" }));
+  expect(await screen.findByText("Event saved as draft.")).toBeTruthy();
+  expect(post.mock.calls[0][0]).toBe("/events");
+});
+
+it("lists events, opens details, edits and deletes with confirmation", async () => {
+  const existing = sampleDashboard.upcoming_events[0];
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11") return { data: existing };
+    if (path.startsWith("/events")) return { data: [existing] };
+    return { data: {} };
+  });
+  const put = vi.spyOn(api, "put").mockResolvedValue({
+    data: { ...existing, name: "Updated Showcase" },
+  });
+  const del = vi.spyOn(api, "delete").mockResolvedValue({});
+
+  visit("/events");
+  expect(await screen.findByText("Spring Showcase")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(await screen.findByText("Delete event?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+  expect(await screen.findByText("Event deleted.")).toBeTruthy();
+  expect(del).toHaveBeenCalledWith("/events/11");
+
+  visit("/events/11/edit");
+  expect(await screen.findByDisplayValue("Spring Showcase")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Event name"), {
+    target: { value: "Updated Showcase" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Live performance")).toBeTruthy();
+  expect(put.mock.calls[0][0]).toBe("/events/11");
 });
