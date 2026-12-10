@@ -407,6 +407,9 @@ export function EventsList() {
                         <span className="rounded-full border border-border px-2 py-0.5 text-xs capitalize text-muted">
                           {ev.status}
                         </span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
+                          {ev.registrations_count ?? 0} registered
+                        </span>
                       </div>
                       <p className="mt-1 text-xs font-medium text-primary">
                         {ev.category}
@@ -610,6 +613,9 @@ export function EventDetails() {
               </span>
               <span className="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize text-muted">
                 Status: {event.status}
+              </span>
+              <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted">
+                Registrations: {event.registrations_count ?? 0}
               </span>
             </div>
           </div>

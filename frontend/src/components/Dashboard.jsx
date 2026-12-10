@@ -30,7 +30,7 @@ function EventRow({ event }) {
           </span>
         </div>
         <p className="mt-1 text-xs text-muted">
-          {event.event_date} · {formatTime(event.start_time)}–{formatTime(event.end_time)} · {event.category}
+          {event.event_date} · {formatTime(event.start_time)}–{formatTime(event.end_time)} · {event.category} · {event.registrations_count ?? 0} registered
         </p>
         {locationText && (
           <p className="mt-0.5 truncate text-xs text-muted">{locationText}</p>
@@ -143,7 +143,7 @@ export function Dashboard() {
         {[
           ["Total events", stats.total_events, "calendar", "All created events"],
           ["Active events", stats.active_events, "activity", "Published & upcoming"],
-          ["Total registrations", stats.total_registrations, "users", "Opens with ticketing"],
+          ["Total registrations", stats.total_registrations, "users", "Confirmed participants"],
           ["Past events", stats.past_count, "clock", `${stats.upcoming_count} upcoming`],
         ].map(([label, value, icon, caption]) => (
           <Card key={label} className="p-5">
@@ -246,15 +246,25 @@ export function Dashboard() {
                 {recentRegistrations.map((item) => (
                   <li
                     key={item.id}
-                    className="border-b border-border px-5 py-3 text-sm last:border-b-0"
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3 text-sm last:border-b-0"
                   >
-                    {item.name}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-ink">
+                        {item.participant_name || item.participant_email || item.registration_id}
+                      </p>
+                      <p className="truncate text-xs text-muted">
+                        {item.event_name} · {item.ticket_category_name}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                      {item.registration_id}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="px-5 py-6 text-sm leading-6 text-muted">
-                No participant registrations yet. Public signup forms and ticket capacity will be added in upcoming phases.
+                No participant registrations yet. Published events will list recent signups here.
               </p>
             )}
           </Card>

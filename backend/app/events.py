@@ -7,12 +7,12 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import logos
 from app.auth import Current
-from app.models import Event
+from app.models import Event, Registration
 from app.organizations import Database
 from app.validation import validate_phone
 
@@ -42,6 +42,7 @@ class EventOut(BaseModel):
     registration_start_at: datetime | None
     registration_end_at: datetime | None
     registration_closed: bool
+    registrations_count: int = 0
     created_at: datetime
     updated_at: datetime
 
@@ -68,7 +69,7 @@ def generate_unique_slug(
         suffix += 1
 
 
-def event_to_out(event: Event) -> EventOut:
+def event_to_out(event: Event, registrations_count: int = 0) -> EventOut:
     return EventOut(
         id=event.id,
         organization_id=event.organization_id,
@@ -92,6 +93,7 @@ def event_to_out(event: Event) -> EventOut:
         registration_start_at=event.registration_start_at,
         registration_end_at=event.registration_end_at,
         registration_closed=bool(event.registration_closed),
+        registrations_count=registrations_count,
         created_at=event.created_at,
         updated_at=event.updated_at,
     )
@@ -101,10 +103,13 @@ def is_upcoming(event: Event, now: datetime) -> bool:
     return datetime.combine(event.event_date, event.end_time) >= now
 
 
-def require_owned_event(db: Database, org_id: int, event_id: int) -> Event:
-    event = db.scalar(
-        select(Event).where(Event.id == event_id, Event.organization_id == org_id)
-    )
+def require_owned_event(
+    db: Database, org_id: int, event_id: int, for_update: bool = False
+) -> Event:
+    query = select(Event).where(Event.id == event_id, Event.organization_id == org_id)
+    if for_update:
+        query = query.with_for_update()
+    event = db.scalar(query)
     if not event:
         raise HTTPException(404, "Event not found.")
     return event
@@ -235,7 +240,16 @@ def list_events(
             or term in ev.category.lower()
             or (ev.venue and term in ev.venue.lower())
         ]
-    return [event_to_out(ev) for ev in events]
+    event_ids = [ev.id for ev in events]
+    counts: dict[int, int] = {}
+    if event_ids:
+        rows = db.execute(
+            select(Registration.event_id, func.count(Registration.id))
+            .where(Registration.event_id.in_(event_ids))
+            .group_by(Registration.event_id)
+        ).all()
+        counts = dict(rows)
+    return [event_to_out(ev, counts.get(ev.id, 0)) for ev in events]
 
 
 @router.post("/events", response_model=EventOut, status_code=201)
@@ -311,7 +325,14 @@ def create_event(
 
 @router.get("/events/{event_id}", response_model=EventOut)
 def get_event(event_id: int, org: Current, db: Database):
-    return event_to_out(require_owned_event(db, org.id, event_id))
+    event = require_owned_event(db, org.id, event_id)
+    count = (
+        db.scalar(
+            select(func.count(Registration.id)).where(Registration.event_id == event.id)
+        )
+        or 0
+    )
+    return event_to_out(event, count)
 
 
 @router.put("/events/{event_id}", response_model=EventOut)

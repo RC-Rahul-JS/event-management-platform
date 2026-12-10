@@ -2,11 +2,11 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.auth import Current
 from app.events import EventOut, event_to_out, require_owned_event
-from app.models import Event, TicketCategory
+from app.models import Event, Registration, TicketCategory
 from app.organizations import Database
 
 router = APIRouter(prefix="/api", tags=["tickets"])
@@ -229,11 +229,29 @@ def validate_registration_eligibility(
     return chosen
 
 
+def get_event_registration_counts(
+    db: Database, event_id: int
+) -> tuple[int, dict[int, int]]:
+    rows = db.execute(
+        select(Registration.ticket_category_id, func.count(Registration.id))
+        .where(Registration.event_id == event_id)
+        .group_by(Registration.ticket_category_id)
+    ).all()
+    counts = {int(cat_id): int(cnt) for cat_id, cnt in rows}
+    return sum(counts.values()), counts
+
+
 def workspace_payload(db: Database, event: Event) -> TicketsWorkspaceOut:
     categories = list_event_categories(db, event.id)
-    summary, cat_outs = compute_event_availability(event, categories)
+    total_registrations, category_counts = get_event_registration_counts(db, event.id)
+    summary, cat_outs = compute_event_availability(
+        event,
+        categories,
+        category_counts=category_counts,
+        total_registrations=total_registrations,
+    )
     return TicketsWorkspaceOut(
-        event=event_to_out(event),
+        event=event_to_out(event, total_registrations),
         settings=settings_to_out(event),
         categories=cat_outs,
         availability=summary,
@@ -241,14 +259,19 @@ def workspace_payload(db: Database, event: Event) -> TicketsWorkspaceOut:
 
 
 def require_owned_category(
-    db: Database, org_id: int, event_id: int, category_id: int
+    db: Database,
+    org_id: int,
+    event_id: int,
+    category_id: int,
+    for_update: bool = False,
 ) -> tuple[Event, TicketCategory]:
-    event = require_owned_event(db, org_id, event_id)
-    category = db.scalar(
-        select(TicketCategory).where(
-            TicketCategory.id == category_id, TicketCategory.event_id == event.id
-        )
+    event = require_owned_event(db, org_id, event_id, for_update=for_update)
+    query = select(TicketCategory).where(
+        TicketCategory.id == category_id, TicketCategory.event_id == event.id
     )
+    if for_update:
+        query = query.with_for_update()
+    category = db.scalar(query)
     if not category:
         raise HTTPException(404, "Ticket category not found.")
     return event, category
@@ -279,7 +302,7 @@ def update_registration_settings(
     org: Current,
     db: Database,
 ):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     start_at = normalize_naive_dt(body.registration_start_at)
     end_at = normalize_naive_dt(body.registration_end_at)
     if (start_at is None) != (end_at is None):
@@ -291,6 +314,15 @@ def update_registration_settings(
         raise HTTPException(
             422,
             "Registration end date and time must be after start date and time.",
+        )
+    total_registrations, _ = get_event_registration_counts(db, event.id)
+    if (
+        body.max_registrations is not None
+        and body.max_registrations < total_registrations
+    ):
+        raise HTTPException(
+            422,
+            f"Maximum registrations cannot be less than existing registrations ({total_registrations}).",
         )
 
     event.max_registrations = body.max_registrations
@@ -312,7 +344,7 @@ def create_ticket_category(
     org: Current,
     db: Database,
 ):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     existing = list_event_categories(db, event.id)
     if any(cat.name.lower() == body.name.lower() for cat in existing):
         raise HTTPException(422, "A ticket category with this name already exists.")
@@ -326,7 +358,13 @@ def create_ticket_category(
     db.commit()
     db.refresh(category)
 
-    _, cat_outs = compute_event_availability(event, [*existing, category])
+    total_registrations, category_counts = get_event_registration_counts(db, event.id)
+    _, cat_outs = compute_event_availability(
+        event,
+        [*existing, category],
+        category_counts=category_counts,
+        total_registrations=total_registrations,
+    )
     return next(item for item in cat_outs if item.id == category.id)
 
 
@@ -341,7 +379,9 @@ def update_ticket_category(
     org: Current,
     db: Database,
 ):
-    event, category = require_owned_category(db, org.id, event_id, category_id)
+    event, category = require_owned_category(
+        db, org.id, event_id, category_id, for_update=True
+    )
     existing = list_event_categories(db, event.id)
     if any(
         cat.id != category.id and cat.name.lower() == body.name.lower()
@@ -349,13 +389,26 @@ def update_ticket_category(
     ):
         raise HTTPException(422, "A ticket category with this name already exists.")
 
+    total_registrations, category_counts = get_event_registration_counts(db, event.id)
+    cat_registered = category_counts.get(category.id, 0)
+    if body.capacity < cat_registered:
+        raise HTTPException(
+            422,
+            f"Category capacity cannot be less than existing registrations ({cat_registered}).",
+        )
+
     category.name = body.name
     category.capacity = body.capacity
     db.commit()
     db.refresh(category)
 
     categories = list_event_categories(db, event.id)
-    _, cat_outs = compute_event_availability(event, categories)
+    _, cat_outs = compute_event_availability(
+        event,
+        categories,
+        category_counts=category_counts,
+        total_registrations=total_registrations,
+    )
     return next(item for item in cat_outs if item.id == category.id)
 
 
@@ -366,6 +419,14 @@ def delete_ticket_category(
     org: Current,
     db: Database,
 ):
-    _, category = require_owned_category(db, org.id, event_id, category_id)
+    event, category = require_owned_category(
+        db, org.id, event_id, category_id, for_update=True
+    )
+    _, category_counts = get_event_registration_counts(db, event.id)
+    if category_counts.get(category.id, 0) > 0:
+        raise HTTPException(
+            409,
+            "Cannot remove a ticket category that already has participant registrations.",
+        )
     db.delete(category)
     db.commit()
