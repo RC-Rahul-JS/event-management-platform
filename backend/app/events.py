@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Annotated, Literal
@@ -7,6 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app import logos
 from app.auth import Current
@@ -21,6 +23,7 @@ class EventOut(BaseModel):
     id: int
     organization_id: int
     name: str
+    slug: str
     description: str
     category: str
     event_date: date
@@ -35,8 +38,34 @@ class EventOut(BaseModel):
     has_banner: bool
     has_logo: bool
     status: str
+    max_registrations: int | None
+    registration_start_at: datetime | None
+    registration_end_at: datetime | None
+    registration_closed: bool
     created_at: datetime
     updated_at: datetime
+
+
+def slugify_event_name(name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    base = (base or "event")[:140].strip("-")
+    return base or "event"
+
+
+def generate_unique_slug(
+    db: Database, name: str, exclude_event_id: int | None = None
+) -> str:
+    base = slugify_event_name(name)
+    candidate = base
+    suffix = 2
+    while True:
+        query = select(Event.id).where(Event.slug == candidate)
+        if exclude_event_id is not None:
+            query = query.where(Event.id != exclude_event_id)
+        if not db.scalar(query):
+            return candidate
+        candidate = f"{base[:140]}-{suffix}"
+        suffix += 1
 
 
 def event_to_out(event: Event) -> EventOut:
@@ -44,6 +73,7 @@ def event_to_out(event: Event) -> EventOut:
         id=event.id,
         organization_id=event.organization_id,
         name=event.name,
+        slug=event.slug,
         description=event.description,
         category=event.category,
         event_date=event.event_date,
@@ -58,6 +88,10 @@ def event_to_out(event: Event) -> EventOut:
         has_banner=bool(event.banner),
         has_logo=bool(event.logo),
         status=event.status,
+        max_registrations=event.max_registrations,
+        registration_start_at=event.registration_start_at,
+        registration_end_at=event.registration_end_at,
+        registration_closed=bool(event.registration_closed),
         created_at=event.created_at,
         updated_at=event.updated_at,
     )
@@ -238,8 +272,10 @@ def create_event(
         contact_phone,
     )
     banner_path, logo_path = save_optional_media(banner, logo)
+    slug = generate_unique_slug(db, fields["name"])
     event = Event(
         organization_id=org.id,
+        slug=slug,
         banner=banner_path.name if banner_path else None,
         logo=logo_path.name if logo_path else None,
         status="draft",
@@ -249,6 +285,20 @@ def create_event(
         db.add(event)
         db.commit()
         db.refresh(event)
+    except IntegrityError:
+        db.rollback()
+        event.slug = f"{slugify_event_name(fields['name'])[:130]}-{int(datetime.now().timestamp() * 1000)}"
+        try:
+            db.add(event)
+            db.commit()
+            db.refresh(event)
+        except Exception:
+            db.rollback()
+            if banner_path:
+                banner_path.unlink(missing_ok=True)
+            if logo_path:
+                logo_path.unlink(missing_ok=True)
+            raise
     except Exception:
         db.rollback()
         if banner_path:

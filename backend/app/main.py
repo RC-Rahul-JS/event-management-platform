@@ -7,7 +7,9 @@ from app.events import router as events_router
 from app.health import router
 from app.landing_pages import router as landing_pages_router
 from app.organizations import router as organization_router
+from app.publishing import router as publishing_router
 from app.registration_forms import router as registration_forms_router
+from app.tickets import router as tickets_router
 
 app = FastAPI(
     title="EventFlow",
@@ -33,6 +35,10 @@ app.include_router(landing_pages_router)
 
 app.include_router(registration_forms_router)
 
+app.include_router(tickets_router)
+
+app.include_router(publishing_router)
+
 
 @app.middleware("http")
 async def protect_browser_writes(request, call_next):
@@ -52,6 +58,10 @@ async def protect_browser_writes(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith(
         ("/api/auth/", "/api/organizations/", "/api/events", "/api/dashboard")
+    ) or (
+        request.url.path.startswith("/api/public/events/")
+        and "/images/" not in request.url.path
+        and not request.url.path.endswith("/logo")
     ):
         response.headers["Cache-Control"] = "no-store"
     return response
