@@ -5,57 +5,211 @@ import { Button } from "./Button";
 import { ErrorMessage, Loading } from "./UI";
 import { api } from "../lib/api";
 
-const upcoming = [["calendar","My Events"],["plus","Create Event"]];
-function Navigation({close}) {
-  return <><div className="px-5 pb-6"><Brand/></div>
-    <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 px-3">
-      <p className="eyebrow mb-2 px-3 text-muted">Workspace</p>
-      <NavLink to="/dashboard" onClick={close} className={({isActive})=>"navitem "+(isActive?"selected":"")}><Icon name="dashboard"/>Dashboard</NavLink>
-      {upcoming.map(([icon,label])=><span key={label} aria-disabled="true" className="navitem text-slate-500"><Icon name={icon}/>{label}<small className="ml-auto rounded border border-border px-1.5 py-0.5 text-[10px] font-medium">Soon</small></span>)}
-      <div className="mt-auto border-t border-border pt-3"><NavLink to="/status" onClick={close} className={({isActive})=>"navitem "+(isActive?"selected":"")}><Icon name="activity"/>System status</NavLink></div>
-    </nav></>;
+const links = [
+  ["/dashboard", "dashboard", "Dashboard"],
+  ["/events", "calendar", "My Events"],
+  ["/events/new", "plus", "Create Event"],
+];
+
+function pageTitle(pathname) {
+  if (pathname === "/status") return "System status";
+  if (pathname === "/events/new") return "Create event";
+  if (pathname === "/events") return "My events";
+  if (/^\/events\/\d+\/edit$/.test(pathname)) return "Edit event";
+  if (/^\/events\/\d+$/.test(pathname)) return "Event details";
+  return "Dashboard";
 }
-export function Sidebar({dialog}) {
-  return <><aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-white py-6 lg:flex"><Navigation/></aside>
-    <dialog ref={dialog} aria-label="Workspace navigation" className="drawer" onClick={e=>{if(e.target===dialog.current)dialog.current.close();}}>
-      <div className="flex h-full flex-col bg-white py-6">
-        <button aria-label="Close navigation" className="absolute right-3 top-5 p-2" onClick={()=>dialog.current.close()}><Icon name="close"/></button>
-        <Navigation close={()=>dialog.current.close()}/>
-      </div></dialog></>;
+
+function Navigation({ close }) {
+  return (
+    <>
+      <div className="px-5 pb-6">
+        <Brand />
+      </div>
+      <nav aria-label="Main navigation" className="flex flex-1 flex-col gap-1 px-3">
+        <p className="eyebrow mb-2 px-3 text-muted">Workspace</p>
+        {links.map(([to, icon, label]) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            onClick={close}
+            className={({ isActive }) => "navitem " + (isActive ? "selected" : "")}
+          >
+            <Icon name={icon} />
+            {label}
+          </NavLink>
+        ))}
+        <div className="mt-auto border-t border-border pt-3">
+          <NavLink
+            to="/status"
+            onClick={close}
+            className={({ isActive }) => "navitem " + (isActive ? "selected" : "")}
+          >
+            <Icon name="activity" />
+            System status
+          </NavLink>
+        </div>
+      </nav>
+    </>
+  );
 }
-function Header({org,title,onMenu,onLogout,busy}) {
-  return <header className="flex min-h-16 items-center gap-3 border-b border-border bg-white px-4 sm:px-7">
-    <button aria-label="Open navigation" aria-haspopup="dialog" className="btn btn-secondary px-2 lg:hidden" onClick={onMenu}><Icon name="menu"/></button>
-    <div className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className="hidden text-muted sm:inline">Workspace</span><span className="hidden text-slate-300 sm:inline">/</span>{title}</div>
-    <div className="ml-auto flex min-w-0 items-center gap-2">{org ? <>
-      <img src={`/api/organizations/${org.id}/logo`} alt="" className="h-8 w-8 rounded-md border border-border object-contain"/>
-      <span className="hidden max-w-40 truncate text-sm font-medium sm:block">{org.name}</span>
-      <Button className="ml-1" aria-label="Sign out" disabled={busy} onClick={onLogout}><Icon name="logout" size={15}/><span className="hidden sm:inline">{busy?"Signing out…":"Sign out"}</span></Button>
-    </>:<Link to="/login" className="account-link">Sign in</Link>}</div></header>;
+export function Sidebar({ dialog }) {
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-white py-6 lg:flex">
+        <Navigation />
+      </aside>
+      <dialog
+        ref={dialog}
+        aria-label="Workspace navigation"
+        className="drawer"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current.close();
+        }}
+      >
+        <div className="flex h-full flex-col bg-white py-6">
+          <button
+            aria-label="Close navigation"
+            className="absolute right-3 top-5 p-2"
+            onClick={() => dialog.current.close()}
+          >
+            <Icon name="close" />
+          </button>
+          <Navigation close={() => dialog.current.close()} />
+        </div>
+      </dialog>
+    </>
+  );
+}
+function Header({ org, title, onMenu, onLogout, busy }) {
+  return (
+    <header className="flex min-h-16 items-center gap-3 border-b border-border bg-white px-4 sm:px-7">
+      <button
+        aria-label="Open navigation"
+        aria-haspopup="dialog"
+        className="btn btn-secondary px-2 lg:hidden"
+        onClick={onMenu}
+      >
+        <Icon name="menu" />
+      </button>
+      <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+        <span className="hidden text-muted sm:inline">Workspace</span>
+        <span className="hidden text-slate-300 sm:inline">/</span>
+        {title}
+      </div>
+      <div className="ml-auto flex min-w-0 items-center gap-2">
+        {org ? (
+          <>
+            <img
+              src={`/api/organizations/${org.id}/logo`}
+              alt=""
+              className="h-8 w-8 rounded-md border border-border object-contain"
+            />
+            <span className="hidden max-w-40 truncate text-sm font-medium sm:block">
+              {org.name}
+            </span>
+            <Button
+              className="ml-1"
+              aria-label="Sign out"
+              disabled={busy}
+              onClick={onLogout}
+            >
+              <Icon name="logout" size={15} />
+              <span className="hidden sm:inline">
+                {busy ? "Signing out…" : "Sign out"}
+              </span>
+            </Button>
+          </>
+        ) : (
+          <Link to="/login" className="account-link">
+            Sign in
+          </Link>
+        )}
+      </div>
+    </header>
+  );
 }
 export function Workspace() {
-  const navigate=useNavigate(), {pathname}=useLocation(), dialog=useRef(null);
-  const [org,setOrg]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[attempt,setAttempt]=useState(0);
-  const diagnostic=pathname==="/status";
-  useEffect(()=>{
-    let active=true;
-    api.get("/auth/me").then(({data})=>{if(active) {setOrg(data);setError("");}}).catch(err=>{
-      if(!active)return;
-      setOrg(null);
-      if(!diagnostic && err.response?.status===401)navigate("/login",{replace:true});
-      else if(!diagnostic)setError("Unable to load your organization. Please try again.");
-    });return ()=>{active=false;};
-  },[diagnostic,navigate,attempt]);
-  async function logout(){
-    setBusy(true);setError("");
-    try {await api.post("/auth/logout"); navigate("/login",{replace:true});}
-    catch(err){if(err.response?.status===401)navigate("/login",{replace:true});else setError("Could not sign out. Please try again.");}
-    finally {setBusy(false);}
+  const navigate = useNavigate(),
+    { pathname } = useLocation(),
+    dialog = useRef(null);
+  const [org, setOrg] = useState(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [attempt, setAttempt] = useState(0);
+  const diagnostic = pathname === "/status";
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/auth/me")
+      .then(({ data }) => {
+        if (active) {
+          setOrg(data);
+          setError("");
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setOrg(null);
+        if (!diagnostic && err.response?.status === 401)
+          navigate("/login", { replace: true });
+        else if (!diagnostic)
+          setError("Unable to load your organization. Please try again.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [diagnostic, navigate, attempt]);
+  async function logout() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.post("/auth/logout");
+      navigate("/login", { replace: true });
+    } catch (err) {
+      if (err.response?.status === 401) navigate("/login", { replace: true });
+      else setError("Could not sign out. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
-    <a className="skip" href="#workspace-content">Skip to content</a><Sidebar dialog={dialog}/>
-    <div className="min-w-0"><Header org={org} title={diagnostic?"System status":"Dashboard"} onMenu={()=>dialog.current.showModal()} onLogout={logout} busy={busy}/>
-    <main id="workspace-content" tabIndex="-1" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
-      <ErrorMessage>{error}</ErrorMessage>{org||diagnostic ? <Outlet context={org}/> : error ? <Button onClick={()=>{setError("");setAttempt(a=>a+1);}}>Retry</Button>:<Loading>Checking your session…</Loading>}
-    </main></div></div>;
+  return (
+    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <a className="skip" href="#workspace-content">
+        Skip to content
+      </a>
+      <Sidebar dialog={dialog} />
+      <div className="min-w-0">
+        <Header
+          org={org}
+          title={pageTitle(pathname)}
+          onMenu={() => dialog.current.showModal()}
+          onLogout={logout}
+          busy={busy}
+        />
+        <main
+          id="workspace-content"
+          tabIndex="-1"
+          className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-7 lg:px-9 lg:py-8"
+        >
+          <ErrorMessage>{error}</ErrorMessage>
+          {org || diagnostic ? (
+            <Outlet context={org} />
+          ) : error ? (
+            <Button
+              onClick={() => {
+                setError("");
+                setAttempt((a) => a + 1);
+              }}
+            >
+              Retry
+            </Button>
+          ) : (
+            <Loading>Checking your session…</Loading>
+          )}
+        </main>
+      </div>
+    </div>
+  );
 }
