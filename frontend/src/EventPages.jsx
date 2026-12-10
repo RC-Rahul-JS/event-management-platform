@@ -662,7 +662,40 @@ export function EventDetails() {
                 {event.contact_email} · {event.contact_phone}
               </dd>
             </div>
+            {event.promo_video_url && (
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted">Promotional video URL</dt>
+                <dd className="mt-1 break-all font-medium">
+                  <a
+                    href={event.promo_video_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="account-link"
+                  >
+                    {event.promo_video_url}
+                  </a>
+                </dd>
+              </div>
+            )}
           </dl>
+
+          {event.gallery_images?.length > 0 && (
+            <div className="border-t border-border pt-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+                Additional Event Images
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {event.gallery_images.map((fn) => (
+                  <img
+                    key={fn}
+                    src={`/api/events/${event.id}/gallery/${fn}`}
+                    alt={`${event.name} gallery`}
+                    className="h-28 w-full rounded-lg border border-border object-cover"
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -686,6 +719,7 @@ const emptyForm = {
   event_type: "offline",
   venue: "",
   online_event_url: "",
+  promo_video_url: "",
   organizer_name: "",
   contact_email: "",
   contact_phone: "",
@@ -706,6 +740,10 @@ export function EventForm() {
   }));
   const [hasExistingBanner, setHasExistingBanner] = useState(false);
   const [hasExistingLogo, setHasExistingLogo] = useState(false);
+  const [existingGallery, setExistingGallery] = useState([]);
+  const [removedGallery, setRemovedGallery] = useState([]);
+  const [galleryFiles, setGalleryFiles] = useState([]);
+  const [galleryPreviews, setGalleryPreviews] = useState([]);
   const [removeBanner, setRemoveBanner] = useState(false);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [bannerFile, setBannerFile] = useState(null);
@@ -737,6 +775,16 @@ export function EventForm() {
   }, [logoFile]);
 
   useEffect(() => {
+    if (galleryFiles.length === 0) {
+      setGalleryPreviews([]);
+      return;
+    }
+    const urls = galleryFiles.map((f) => ({ name: f.name, url: URL.createObjectURL(f) }));
+    setGalleryPreviews(urls);
+    return () => urls.forEach((item) => URL.revokeObjectURL(item.url));
+  }, [galleryFiles]);
+
+  useEffect(() => {
     if (!isEdit) return;
     let active = true;
     setLoading(true);
@@ -755,12 +803,15 @@ export function EventForm() {
           event_type: data.event_type,
           venue: data.venue || "",
           online_event_url: data.online_event_url || "",
+          promo_video_url: data.promo_video_url || "",
           organizer_name: data.organizer_name,
           contact_email: data.contact_email,
           contact_phone: data.contact_phone,
         });
         setHasExistingBanner(Boolean(data.has_banner));
         setHasExistingLogo(Boolean(data.has_logo));
+        setExistingGallery(data.gallery_images || []);
+        setRemovedGallery([]);
       })
       .catch((err) => {
         if (active) setError(errorMessage(err, "Unable to load this event."));
@@ -813,6 +864,10 @@ export function EventForm() {
         return;
       }
     }
+    if (values.promo_video_url.trim() && !/^https?:\/\/\S+$/i.test(values.promo_video_url.trim())) {
+      setError("Enter a valid promotional video URL starting with http:// or https://.");
+      return;
+    }
     if (!values.organizer_name.trim()) {
       setError("Organizer name is required.");
       return;
@@ -829,9 +884,11 @@ export function EventForm() {
     if (isEdit) {
       body.append("remove_banner", removeBanner ? "true" : "false");
       body.append("remove_logo", removeLogo ? "true" : "false");
+      removedGallery.forEach((fn) => body.append("remove_gallery_images", fn));
     }
     if (bannerFile) body.append("banner", bannerFile);
     if (logoFile) body.append("logo", logoFile);
+    galleryFiles.forEach((file) => body.append("gallery_images", file));
 
     setBusy(true);
     setError("");
@@ -1051,6 +1108,89 @@ export function EventForm() {
                 onSelect={handleFile(setLogoFile, "logo", setRemoveLogo)}
                 onToggleRemove={setRemoveLogo}
               />
+            </div>
+
+            <div className="grid gap-4 border-t border-border pt-4">
+              <Input
+                label="Promotional video URL (optional)"
+                name="promo_video_url"
+                type="url"
+                maxLength={500}
+                value={values.promo_video_url}
+                onChange={updateField("promo_video_url")}
+                placeholder="https://www.youtube.com/watch?v=..."
+              />
+
+              <div>
+                <label htmlFor="event-gallery" className="mb-1.5 block text-sm font-medium">
+                  Additional event images (optional, up to 6)
+                </label>
+                <input
+                  id="event-gallery"
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg"
+                  className="control"
+                  onChange={(e) => {
+                    const selected = Array.from(e.target.files || []);
+                    for (const file of selected) {
+                      const problem = imageError(file, "gallery image");
+                      if (problem) {
+                        setError(problem);
+                        return;
+                      }
+                    }
+                    const remainingSlots = 6 - existingGallery.filter((fn) => !removedGallery.includes(fn)).length;
+                    if (galleryFiles.length + selected.length > remainingSlots) {
+                      setError("Upload up to 6 additional event images.");
+                      return;
+                    }
+                    setError("");
+                    setGalleryFiles((prev) => [...prev, ...selected]);
+                    e.target.value = "";
+                  }}
+                />
+
+                {(existingGallery.filter((fn) => !removedGallery.includes(fn)).length > 0 ||
+                  galleryPreviews.length > 0) && (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {existingGallery
+                      .filter((fn) => !removedGallery.includes(fn))
+                      .map((fn) => (
+                        <div key={fn} className="rounded-lg border border-border bg-canvas p-2">
+                          <img
+                            src={`/api/events/${eventId}/gallery/${fn}`}
+                            alt="Saved gallery"
+                            className="h-24 w-full rounded object-cover"
+                          />
+                          <Button
+                            className="mt-2 w-full"
+                            onClick={() => setRemovedGallery((prev) => [...prev, fn])}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      ))}
+                    {galleryPreviews.map((item, idx) => (
+                      <div key={`${item.name}-${idx}`} className="rounded-lg border border-border bg-canvas p-2">
+                        <img
+                          src={item.url}
+                          alt={item.name}
+                          className="h-24 w-full rounded object-cover"
+                        />
+                        <Button
+                          className="mt-2 w-full"
+                          onClick={() =>
+                            setGalleryFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
 

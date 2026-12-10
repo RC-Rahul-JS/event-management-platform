@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS admins (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(254) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  session_version INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE organizations
+  ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER session_version;
+
+ALTER TABLE events
+  ADD COLUMN promo_video_url VARCHAR(500) NULL AFTER online_event_url,
+  ADD COLUMN gallery_images JSON NULL AFTER logo,
+  ADD COLUMN moderated_by_admin TINYINT(1) NOT NULL DEFAULT 0 AFTER registration_closed;

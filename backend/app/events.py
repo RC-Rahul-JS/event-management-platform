@@ -32,16 +32,19 @@ class EventOut(BaseModel):
     event_type: str
     venue: str | None
     online_event_url: str | None
+    promo_video_url: str | None = None
     organizer_name: str
     contact_email: str
     contact_phone: str
     has_banner: bool
     has_logo: bool
+    gallery_images: list[str] = []
     status: str
     max_registrations: int | None
     registration_start_at: datetime | None
     registration_end_at: datetime | None
     registration_closed: bool
+    moderated_by_admin: bool = False
     registrations_count: int = 0
     created_at: datetime
     updated_at: datetime
@@ -83,16 +86,19 @@ def event_to_out(event: Event, registrations_count: int = 0) -> EventOut:
         event_type=event.event_type,
         venue=event.venue,
         online_event_url=event.online_event_url,
+        promo_video_url=event.promo_video_url,
         organizer_name=event.organizer_name,
         contact_email=event.contact_email,
         contact_phone=event.contact_phone,
         has_banner=bool(event.banner),
         has_logo=bool(event.logo),
+        gallery_images=list(event.gallery_images or []),
         status=event.status,
         max_registrations=event.max_registrations,
         registration_start_at=event.registration_start_at,
         registration_end_at=event.registration_end_at,
         registration_closed=bool(event.registration_closed),
+        moderated_by_admin=bool(event.moderated_by_admin),
         registrations_count=registrations_count,
         created_at=event.created_at,
         updated_at=event.updated_at,
@@ -149,6 +155,7 @@ def validate_event_fields(
     organizer_name: str,
     contact_email: str,
     contact_phone: str,
+    promo_video_url: str | None = None,
 ) -> dict:
     clean_name = name.strip()
     clean_description = description.strip()
@@ -167,6 +174,7 @@ def validate_event_fields(
     if clean_type == "offline" and not clean_venue:
         raise HTTPException(422, "Venue is required for offline events.")
     clean_url = validate_http_url(online_event_url, required=(clean_type == "online"))
+    clean_promo_url = validate_http_url(promo_video_url, required=False)
     return {
         "name": clean_name,
         "description": clean_description,
@@ -177,10 +185,33 @@ def validate_event_fields(
         "event_type": clean_type,
         "venue": clean_venue,
         "online_event_url": clean_url,
+        "promo_video_url": clean_promo_url,
         "organizer_name": clean_organizer,
         "contact_email": contact_email.strip().lower(),
         "contact_phone": validate_phone(contact_phone),
     }
+
+
+MAX_GALLERY_IMAGES = 6
+
+
+def save_gallery_uploads(
+    uploads: list[UploadFile] | None, existing_count: int = 0
+) -> list[Path]:
+    active_uploads = [item for item in (uploads or []) if has_upload(item)]
+    if existing_count + len(active_uploads) > MAX_GALLERY_IMAGES:
+        raise HTTPException(
+            422, f"Upload up to {MAX_GALLERY_IMAGES} additional event images."
+        )
+    saved: list[Path] = []
+    try:
+        for upload in active_uploads:
+            saved.append(logos.save_event_image(upload, "gallery", prefix="gal_"))
+    except Exception:
+        for path in saved:
+            path.unlink(missing_ok=True)
+        raise
+    return saved
 
 
 def save_optional_media(
@@ -211,7 +242,8 @@ def list_events(
     db: Database,
     search: Annotated[str, Query(max_length=120)] = "",
     status: Annotated[
-        Literal["all", "draft", "published", "closed", "cancelled"], Query()
+        Literal["all", "draft", "published", "closed", "cancelled", "taken_down"],
+        Query(),
     ] = "all",
     scope: Annotated[Literal["all", "upcoming", "past"], Query()] = "all",
 ):
@@ -268,8 +300,10 @@ def create_event(
     contact_phone: Annotated[str, Form(max_length=32)],
     venue: Annotated[str | None, Form(max_length=255)] = None,
     online_event_url: Annotated[str | None, Form(max_length=500)] = None,
+    promo_video_url: Annotated[str | None, Form(max_length=500)] = None,
     banner: Annotated[UploadFile | None, File()] = None,
     logo: Annotated[UploadFile | None, File()] = None,
+    gallery_images: Annotated[list[UploadFile] | None, File()] = None,
 ):
     fields = validate_event_fields(
         name,
@@ -284,14 +318,24 @@ def create_event(
         organizer_name,
         contact_email,
         contact_phone,
+        promo_video_url=promo_video_url,
     )
     banner_path, logo_path = save_optional_media(banner, logo)
+    try:
+        gallery_paths = save_gallery_uploads(gallery_images)
+    except Exception:
+        if banner_path:
+            banner_path.unlink(missing_ok=True)
+        if logo_path:
+            logo_path.unlink(missing_ok=True)
+        raise
     slug = generate_unique_slug(db, fields["name"])
     event = Event(
         organization_id=org.id,
         slug=slug,
         banner=banner_path.name if banner_path else None,
         logo=logo_path.name if logo_path else None,
+        gallery_images=[path.name for path in gallery_paths],
         status="draft",
         **fields,
     )
@@ -312,6 +356,8 @@ def create_event(
                 banner_path.unlink(missing_ok=True)
             if logo_path:
                 logo_path.unlink(missing_ok=True)
+            for path in gallery_paths:
+                path.unlink(missing_ok=True)
             raise
     except Exception:
         db.rollback()
@@ -319,6 +365,8 @@ def create_event(
             banner_path.unlink(missing_ok=True)
         if logo_path:
             logo_path.unlink(missing_ok=True)
+        for path in gallery_paths:
+            path.unlink(missing_ok=True)
         raise
     return event_to_out(event)
 
@@ -352,10 +400,13 @@ def update_event(
     contact_phone: Annotated[str, Form(max_length=32)],
     venue: Annotated[str | None, Form(max_length=255)] = None,
     online_event_url: Annotated[str | None, Form(max_length=500)] = None,
+    promo_video_url: Annotated[str | None, Form(max_length=500)] = None,
     remove_banner: Annotated[bool, Form()] = False,
     remove_logo: Annotated[bool, Form()] = False,
+    remove_gallery_images: Annotated[list[str] | None, Form()] = None,
     banner: Annotated[UploadFile | None, File()] = None,
     logo: Annotated[UploadFile | None, File()] = None,
+    gallery_images: Annotated[list[UploadFile] | None, File()] = None,
 ):
     event = require_owned_event(db, org.id, event_id)
     fields = validate_event_fields(
@@ -371,8 +422,25 @@ def update_event(
         organizer_name,
         contact_email,
         contact_phone,
+        promo_video_url=promo_video_url,
     )
+    remove_set = set(remove_gallery_images or [])
+    existing_gallery = list(event.gallery_images or [])
+    kept_gallery = [fn for fn in existing_gallery if fn not in remove_set]
+    removed_gallery = [fn for fn in existing_gallery if fn in remove_set]
+
     new_banner, new_logo = save_optional_media(banner, logo)
+    try:
+        new_gallery_paths = save_gallery_uploads(
+            gallery_images, existing_count=len(kept_gallery)
+        )
+    except Exception:
+        if new_banner:
+            new_banner.unlink(missing_ok=True)
+        if new_logo:
+            new_logo.unlink(missing_ok=True)
+        raise
+
     old_banner = event.banner
     old_logo = event.logo
     for key, value in fields.items():
@@ -385,6 +453,7 @@ def update_event(
         event.logo = new_logo.name
     elif remove_logo:
         event.logo = None
+    event.gallery_images = [*kept_gallery, *[path.name for path in new_gallery_paths]]
     try:
         db.commit()
         db.refresh(event)
@@ -394,11 +463,15 @@ def update_event(
             new_banner.unlink(missing_ok=True)
         if new_logo:
             new_logo.unlink(missing_ok=True)
+        for path in new_gallery_paths:
+            path.unlink(missing_ok=True)
         raise
     if (new_banner or remove_banner) and old_banner:
         remove_media_file(old_banner)
     if (new_logo or remove_logo) and old_logo:
         remove_media_file(old_logo)
+    for fn in removed_gallery:
+        remove_media_file(fn)
     return event_to_out(event)
 
 
@@ -407,13 +480,30 @@ def delete_event(event_id: int, org: Current, db: Database):
     event = require_owned_event(db, org.id, event_id)
     banner_name = event.banner
     logo_name = event.logo
+    gallery_names = list(event.gallery_images or [])
     db.delete(event)
     db.commit()
     remove_media_file(banner_name)
     remove_media_file(logo_name)
+    for fn in gallery_names:
+        remove_media_file(fn)
     if logos.EVENT_MEDIA_DIR.is_dir():
         for extra in logos.EVENT_MEDIA_DIR.glob(f"ev{event_id}_*.png"):
             extra.unlink(missing_ok=True)
+    if logos.REGISTRATION_FILES_DIR.is_dir():
+        for extra in logos.REGISTRATION_FILES_DIR.glob(f"ev{event_id}_*"):
+            extra.unlink(missing_ok=True)
+
+
+@router.get("/events/{event_id}/gallery/{filename}")
+def get_event_gallery_image(event_id: int, filename: str, org: Current, db: Database):
+    event = require_owned_event(db, org.id, event_id)
+    if filename not in (event.gallery_images or []):
+        raise HTTPException(404, "Gallery image unavailable.")
+    path = logos.EVENT_MEDIA_DIR / filename
+    if not path.is_file():
+        raise HTTPException(404, "Gallery image unavailable.")
+    return FileResponse(path, media_type="image/png")
 
 
 def serve_event_media(

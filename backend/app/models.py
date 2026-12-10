@@ -35,6 +35,20 @@ class Organization(Base):
     logo: Mapped[str] = mapped_column(String(64))
     description: Mapped[str] = mapped_column(String(2000))
     session_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+
+
+class Admin(Base):
+    __tablename__ = "admins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    session_version: Mapped[int] = mapped_column(default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, server_default=func.now()
+    )
 
 
 class Event(Base):
@@ -58,11 +72,13 @@ class Event(Base):
     event_type: Mapped[str] = mapped_column(String(16))
     venue: Mapped[str | None] = mapped_column(String(255), default=None)
     online_event_url: Mapped[str | None] = mapped_column(String(500), default=None)
+    promo_video_url: Mapped[str | None] = mapped_column(String(500), default=None)
     organizer_name: Mapped[str] = mapped_column(String(120))
     contact_email: Mapped[str] = mapped_column(String(254))
     contact_phone: Mapped[str] = mapped_column(String(32))
     banner: Mapped[str | None] = mapped_column(String(64), default=None)
     logo: Mapped[str | None] = mapped_column(String(64), default=None)
+    gallery_images: Mapped[list | None] = mapped_column(JSON, default=None)
     status: Mapped[str] = mapped_column(
         String(20), default="draft", server_default="draft"
     )
@@ -72,6 +88,9 @@ class Event(Base):
     )
     registration_end_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
     registration_closed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
+    )
+    moderated_by_admin: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0"
     )
     created_at: Mapped[datetime] = mapped_column(
