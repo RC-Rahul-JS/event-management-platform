@@ -1,15 +1,18 @@
+import json
 import secrets
 from datetime import date, datetime, time
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app import logos
 from app.mailer import send_confirmation_email
 from app.models import (
     Event,
     EventRegistrationForm,
+    Organization,
     Registration,
     TicketCategory,
 )
@@ -112,11 +115,14 @@ def build_answers_snapshot(fields: list[dict], answers: dict[str, object]) -> di
         fid = field["id"]
         ftype = field["type"]
         raw = answers.get(fid)
-        if ftype == "checkbox":
+        if ftype == "file":
+            stored_val: object = raw if isinstance(raw, dict) else None
+            normalized_answers[fid] = stored_val
+        elif ftype == "checkbox":
             selected = raw if isinstance(raw, list) else ([] if raw is None else [raw])
             cleaned = [str(item).strip() for item in selected if str(item).strip()]
             normalized_answers[fid] = cleaned
-            stored_val: object = cleaned
+            stored_val = cleaned
         else:
             cleaned_text = "" if raw is None else str(raw).strip()
             normalized_answers[fid] = cleaned_text
@@ -162,18 +168,58 @@ def receipt_to_out(
     )
 
 
+async def parse_register_request(
+    request: Request,
+) -> tuple[PublicRegisterPayload, dict[str, UploadFile]]:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in content_type:
+        form_data = await request.form()
+        try:
+            raw_cat = form_data.get("ticket_category_id")
+            answers_raw = form_data.get("answers_json") or "{}"
+            answers_obj = json.loads(str(answers_raw))
+            if not isinstance(answers_obj, dict):
+                raise TypeError("Invalid answers format.")
+            payload = PublicRegisterPayload(
+                ticket_category_id=int(str(raw_cat)),
+                answers=answers_obj,
+                submission_key=clean_optional_str(form_data.get("submission_key"), 64),
+            )
+        except (TypeError, ValueError, json.JSONDecodeError, ValidationError):
+            raise HTTPException(
+                422, "Invalid registration form submission payload."
+            ) from None
+        uploaded_files: dict[str, UploadFile] = {}
+        for key, value in form_data.multi_items():
+            if (
+                key.startswith("file_")
+                and hasattr(value, "filename")
+                and value.filename
+            ):
+                uploaded_files[key[5:]] = value
+        return payload, uploaded_files
+
+    try:
+        raw_json = await request.json()
+        return PublicRegisterPayload.model_validate(raw_json), {}
+    except (ValueError, ValidationError):
+        raise HTTPException(
+            422, "Invalid registration form submission payload."
+        ) from None
+
+
 @router.post(
     "/public/events/{slug}/register",
     response_model=RegistrationReceiptOut,
     status_code=201,
 )
-def register_for_public_event(
+async def register_for_public_event(
     slug: str,
-    body: PublicRegisterPayload,
     request: Request,
     response: Response,
     db: Database,
 ):
+    body, uploaded_files = await parse_register_request(request)
     idem_raw = body.submission_key or request.headers.get("X-Idempotency-Key")
     idem = clean_optional_str(idem_raw, 64)
 
@@ -181,6 +227,8 @@ def register_for_public_event(
     event = db.scalar(select(Event).where(Event.slug == slug).with_for_update())
     if not event:
         raise HTTPException(404, "Event not found.")
+    org = db.get(Organization, event.organization_id)
+    org_active = bool(org and org.is_active)
 
     if idem:
         existing = db.scalar(
@@ -208,51 +256,81 @@ def register_for_public_event(
         body.ticket_category_id,
         category_counts=category_counts,
         total_registrations=total_registrations,
+        org_active=org_active,
     )
 
     form_row = db.scalar(
         select(EventRegistrationForm).where(EventRegistrationForm.event_id == event.id)
     )
     fields = form_row.fields if form_row else DEFAULT_FIELDS
-    allowed_ids = {f["id"] for f in fields if isinstance(f, dict) and "id" in f}
-    unknown_ids = set(body.answers.keys()) - allowed_ids
+    field_by_id = {f["id"]: f for f in fields if isinstance(f, dict) and "id" in f}
+    allowed_ids = set(field_by_id.keys())
+    unknown_ids = (set(body.answers.keys()) | set(uploaded_files.keys())) - allowed_ids
     if unknown_ids:
         raise HTTPException(422, "Submitted form includes unrecognized fields.")
 
-    field_errors = validate_registration_answers(fields, body.answers)
-    if field_errors:
-        raise HTTPException(422, next(iter(field_errors.values())))
+    for fid in uploaded_files:
+        if field_by_id[fid].get("type") != "file":
+            raise HTTPException(422, "Uploaded file does not match a file field.")
 
-    participant_name, participant_email, participant_phone = (
-        extract_participant_contact(fields, body.answers)
-    )
-    if not participant_email:
-        raise HTTPException(
-            422,
-            "A valid participant email address is required to send confirmation details.",
-        )
+    # Validate non-file fields before persisting uploaded files to disk so invalid
+    # submissions never leave orphaned files behind.
+    non_file_fields = [f for f in fields if f.get("type") != "file"]
+    non_file_errors = validate_registration_answers(non_file_fields, body.answers)
+    if non_file_errors:
+        raise HTTPException(422, next(iter(non_file_errors.values())))
 
-    snapshot = build_answers_snapshot(fields, body.answers)
-    category_obj = next(cat for cat in categories if cat.id == chosen.id)
+    merged_answers = dict(body.answers)
+    # Remove any client-forged file dicts; only server-validated uploads are stored.
+    for fid, fdef in field_by_id.items():
+        if fdef.get("type") == "file":
+            merged_answers.pop(fid, None)
 
-    reg = Registration(
-        registration_id=f"EF-{datetime.now().year}-{secrets.token_hex(4).upper()}",
-        receipt_token=secrets.token_urlsafe(32),
-        event_id=event.id,
-        ticket_category_id=category_obj.id,
-        participant_name=participant_name,
-        participant_email=participant_email,
-        participant_phone=participant_phone,
-        form_answers=snapshot,
-        email_status="pending",
-        idempotency_key=idem,
-    )
-    db.add(reg)
+    saved_file_paths = []
     try:
+        for fid, upload in uploaded_files.items():
+            meta = logos.save_registration_file(upload, event.id)
+            saved_file_paths.append(logos.REGISTRATION_FILES_DIR / meta["storage_name"])
+            merged_answers[fid] = meta
+
+        file_errors = validate_registration_answers(
+            [f for f in fields if f.get("type") == "file"],
+            merged_answers,
+        )
+        if file_errors:
+            raise HTTPException(422, next(iter(file_errors.values())))
+
+        participant_name, participant_email, participant_phone = (
+            extract_participant_contact(fields, merged_answers)
+        )
+        if not participant_email:
+            raise HTTPException(
+                422,
+                "A valid participant email address is required to send confirmation details.",
+            )
+
+        snapshot = build_answers_snapshot(fields, merged_answers)
+        category_obj = next(cat for cat in categories if cat.id == chosen.id)
+
+        reg = Registration(
+            registration_id=f"EF-{datetime.now().year}-{secrets.token_hex(4).upper()}",
+            receipt_token=secrets.token_urlsafe(32),
+            event_id=event.id,
+            ticket_category_id=category_obj.id,
+            participant_name=participant_name,
+            participant_email=participant_email,
+            participant_phone=participant_phone,
+            form_answers=snapshot,
+            email_status="pending",
+            idempotency_key=idem,
+        )
+        db.add(reg)
         db.commit()
         db.refresh(reg)
     except IntegrityError:
         db.rollback()
+        for path in saved_file_paths:
+            path.unlink(missing_ok=True)
         if idem:
             existing = db.scalar(
                 select(Registration).where(
@@ -268,6 +346,11 @@ def register_for_public_event(
         raise HTTPException(
             409, "Unable to complete registration. Please retry."
         ) from None
+    except Exception:
+        db.rollback()
+        for path in saved_file_paths:
+            path.unlink(missing_ok=True)
+        raise
 
     # Deliver confirmation email after DB transaction succeeds without rolling back booking.
     email_status, email_error = send_confirmation_email(event, category_obj, reg)

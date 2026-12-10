@@ -4,9 +4,11 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
+from app import logos
 from app.auth import Current
 from app.events import EventOut, event_to_out, require_owned_event
 from app.models import (
@@ -79,7 +81,10 @@ def safe_csv_cell(value: object) -> str:
     """Format cell value and neutralize spreadsheet formula prefixes (=, +, -, @)."""
     if value is None:
         return ""
-    if isinstance(value, list):
+    if isinstance(value, dict):
+        orig = value.get("original_name")
+        text = f"Uploaded: {orig}" if orig else ""
+    elif isinstance(value, list):
         text = ", ".join(str(item) for item in value if str(item).strip())
     else:
         text = str(value)
@@ -368,4 +373,44 @@ def get_event_participant_detail(
         **to_participant_summary(reg, cat_name).model_dump(),
         submitted_fields=submitted_fields,
         raw_answers=raw_answers,
+    )
+
+
+@router.get("/events/{event_id}/participants/{participant_id}/files/{field_id}")
+def download_participant_file(
+    event_id: int,
+    participant_id: int,
+    field_id: str,
+    org: Current,
+    db: Database,
+):
+    event = require_owned_event(db, org.id, event_id)
+    reg = db.scalar(
+        select(Registration).where(
+            Registration.id == participant_id, Registration.event_id == event.id
+        )
+    )
+    if not reg:
+        raise HTTPException(404, "Participant registration not found.")
+    submitted_fields, raw_answers = extract_submitted_fields(reg)
+    meta = raw_answers.get(field_id)
+    if not isinstance(meta, dict):
+        matched = next((f.value for f in submitted_fields if f.id == field_id), None)
+        meta = matched if isinstance(matched, dict) else None
+    if not isinstance(meta, dict) or not meta.get("storage_name"):
+        raise HTTPException(404, "Uploaded file not found.")
+
+    storage_name = str(meta["storage_name"])
+    if not storage_name.startswith(f"ev{event.id}_"):
+        raise HTTPException(404, "Uploaded file not found.")
+    path = logos.REGISTRATION_FILES_DIR / storage_name
+    if not path.is_file():
+        raise HTTPException(404, "Uploaded file unavailable.")
+
+    download_name = str(meta.get("original_name") or storage_name).replace('"', "")
+    media_type = str(meta.get("content_type") or "application/octet-stream")
+    return FileResponse(
+        path,
+        media_type=media_type,
+        filename=download_name,
     )

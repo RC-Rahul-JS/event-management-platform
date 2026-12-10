@@ -56,13 +56,34 @@ export function PublicEventPage() {
     setSubmitting(true);
     setSubmitError("");
     try {
-      const { data: receipt } = await api.post(
-        `/public/events/${encodeURIComponent(slug)}/register`,
-        {
+      const hasFiles = Object.values(answers).some(
+        (v) => typeof File !== "undefined" && v instanceof File,
+      );
+      let payload;
+      if (hasFiles) {
+        const form = new FormData();
+        form.append("ticket_category_id", String(ticketCategoryId));
+        form.append("submission_key", submissionKey);
+        const plainAnswers = {};
+        Object.entries(answers).forEach(([fid, val]) => {
+          if (typeof File !== "undefined" && val instanceof File) {
+            form.append(`file_${fid}`, val);
+          } else {
+            plainAnswers[fid] = val;
+          }
+        });
+        form.append("answers_json", JSON.stringify(plainAnswers));
+        payload = form;
+      } else {
+        payload = {
           ticket_category_id: ticketCategoryId,
           answers,
           submission_key: submissionKey,
-        },
+        };
+      }
+      const { data: receipt } = await api.post(
+        `/public/events/${encodeURIComponent(slug)}/register`,
+        payload,
       );
       navigate(`/registration/${receipt.receipt_token}`, {
         state: { receipt },

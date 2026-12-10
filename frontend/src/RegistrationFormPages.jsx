@@ -5,6 +5,7 @@ import {
   CHOICE_FIELD_TYPES,
   DynamicRegistrationForm,
   FIELD_TYPES,
+  TEXT_RULE_TYPES,
   fieldTypeLabel,
 } from "./components/DynamicRegistrationForm";
 import { Input } from "./components/FormFields";
@@ -31,6 +32,32 @@ function validateFieldsConfig(fields) {
       const lower = cleaned.map((o) => o.toLowerCase());
       if (new Set(lower).size !== lower.length) {
         return `Remove duplicate options in "${field.label.trim()}".`;
+      }
+    }
+    if (TEXT_RULE_TYPES.has(field.type)) {
+      const minLen =
+        field.min_length !== undefined && field.min_length !== "" && field.min_length !== null
+          ? Number(field.min_length)
+          : null;
+      const maxLen =
+        field.max_length !== undefined && field.max_length !== "" && field.max_length !== null
+          ? Number(field.max_length)
+          : null;
+      if (minLen !== null && maxLen !== null && minLen > maxLen) {
+        return `Minimum length cannot exceed maximum length in "${field.label.trim()}".`;
+      }
+    }
+    if (field.type === "number") {
+      const minVal =
+        field.min_value !== undefined && field.min_value !== "" && field.min_value !== null
+          ? Number(field.min_value)
+          : null;
+      const maxVal =
+        field.max_value !== undefined && field.max_value !== "" && field.max_value !== null
+          ? Number(field.max_value)
+          : null;
+      if (minVal !== null && maxVal !== null && minVal > maxVal) {
+        return `Minimum value cannot exceed maximum value in "${field.label.trim()}".`;
       }
     }
   }
@@ -110,6 +137,14 @@ export function RegistrationFormBuilder() {
         if (patch.type && !CHOICE_FIELD_TYPES.has(patch.type)) {
           updated.options = [];
         }
+        if (patch.type && !TEXT_RULE_TYPES.has(patch.type)) {
+          updated.min_length = null;
+          updated.max_length = null;
+        }
+        if (patch.type && patch.type !== "number") {
+          updated.min_value = null;
+          updated.max_value = null;
+        }
         return updated;
       }),
     );
@@ -126,15 +161,31 @@ export function RegistrationFormBuilder() {
       setError(problem);
       return;
     }
-    const payloadFields = fields.map((f) => ({
-      id: f.id,
-      label: f.label.trim(),
-      type: f.type,
-      required: Boolean(f.required),
-      options: CHOICE_FIELD_TYPES.has(f.type)
-        ? (f.options || []).map((o) => o.trim()).filter(Boolean)
-        : [],
-    }));
+    const payloadFields = fields.map((f) => {
+      const isText = TEXT_RULE_TYPES.has(f.type);
+      const isNum = f.type === "number";
+      const parseOptionalInt = (v) =>
+        v !== undefined && v !== null && String(v).trim() !== ""
+          ? parseInt(String(v), 10)
+          : null;
+      const parseOptionalFloat = (v) =>
+        v !== undefined && v !== null && String(v).trim() !== ""
+          ? Number(v)
+          : null;
+      return {
+        id: f.id,
+        label: f.label.trim(),
+        type: f.type,
+        required: Boolean(f.required),
+        options: CHOICE_FIELD_TYPES.has(f.type)
+          ? (f.options || []).map((o) => o.trim()).filter(Boolean)
+          : [],
+        min_length: isText ? parseOptionalInt(f.min_length) : null,
+        max_length: isText ? parseOptionalInt(f.max_length) : null,
+        min_value: isNum ? parseOptionalFloat(f.min_value) : null,
+        max_value: isNum ? parseOptionalFloat(f.max_value) : null,
+      };
+    });
     setSaving(true);
     setError("");
     setNotice("");
@@ -339,6 +390,68 @@ export function RegistrationFormBuilder() {
                           />
                           Required field
                         </label>
+
+                        {TEXT_RULE_TYPES.has(field.type) && (
+                          <div className="grid gap-3 rounded-lg border border-border bg-canvas p-3 sm:grid-cols-2">
+                            <Input
+                              label="Min length (optional)"
+                              type="number"
+                              min="0"
+                              max="5000"
+                              value={field.min_length ?? ""}
+                              onChange={(e) =>
+                                patchField(field.id, {
+                                  min_length: e.target.value === "" ? null : Number(e.target.value),
+                                })
+                              }
+                            />
+                            <Input
+                              label="Max length (optional)"
+                              type="number"
+                              min="1"
+                              max="5000"
+                              value={field.max_length ?? ""}
+                              onChange={(e) =>
+                                patchField(field.id, {
+                                  max_length: e.target.value === "" ? null : Number(e.target.value),
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+
+                        {field.type === "number" && (
+                          <div className="grid gap-3 rounded-lg border border-border bg-canvas p-3 sm:grid-cols-2">
+                            <Input
+                              label="Min value (optional)"
+                              type="number"
+                              step="any"
+                              value={field.min_value ?? ""}
+                              onChange={(e) =>
+                                patchField(field.id, {
+                                  min_value: e.target.value === "" ? null : Number(e.target.value),
+                                })
+                              }
+                            />
+                            <Input
+                              label="Max value (optional)"
+                              type="number"
+                              step="any"
+                              value={field.max_value ?? ""}
+                              onChange={(e) =>
+                                patchField(field.id, {
+                                  max_value: e.target.value === "" ? null : Number(e.target.value),
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+
+                        {field.type === "file" && (
+                          <p className="rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-muted">
+                            Accepts PDF, PNG, or JPEG files up to 5 MB. Uploaded participant files stay private to your organization.
+                          </p>
+                        )}
 
                         {hasChoices && (
                           <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">

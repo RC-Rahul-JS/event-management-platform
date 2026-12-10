@@ -10,9 +10,13 @@ export const FIELD_TYPES = [
   ["radio", "Radio"],
   ["checkbox", "Checkbox"],
   ["date", "Date"],
+  ["file", "File upload"],
 ];
 
 export const CHOICE_FIELD_TYPES = new Set(["dropdown", "radio", "checkbox"]);
+export const TEXT_RULE_TYPES = new Set(["short_text", "long_text"]);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_UPLOAD_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 
 export function fieldTypeLabel(type) {
   return FIELD_TYPES.find(([key]) => key === type)?.[1] || type;
@@ -23,6 +27,28 @@ export function validateRegistrationValues(fields, values) {
   for (const field of fields) {
     const raw = values[field.id];
     const options = field.options || [];
+
+    if (field.type === "file") {
+      const hasFile = raw && typeof File !== "undefined" && raw instanceof File;
+      if (!hasFile) {
+        if (field.required) {
+          errors[field.id] = `${field.label} is required.`;
+        }
+        continue;
+      }
+      const lowerName = (raw.name || "").toLowerCase();
+      const validExt =
+        lowerName.endsWith(".pdf") ||
+        lowerName.endsWith(".png") ||
+        lowerName.endsWith(".jpg") ||
+        lowerName.endsWith(".jpeg");
+      if (!validExt || (raw.type && !ALLOWED_UPLOAD_TYPES.has(raw.type))) {
+        errors[field.id] = `Upload a PDF, PNG, or JPEG file for ${field.label}.`;
+      } else if (raw.size > MAX_UPLOAD_BYTES) {
+        errors[field.id] = `${field.label} must be 5 MB or smaller.`;
+      }
+      continue;
+    }
 
     if (field.type === "checkbox") {
       const selected = Array.isArray(raw) ? raw : [];
@@ -44,7 +70,13 @@ export function validateRegistrationValues(fields, values) {
       continue;
     }
 
-    if (field.type === "email") {
+    if (TEXT_RULE_TYPES.has(field.type)) {
+      if (field.min_length != null && text.length < Number(field.min_length)) {
+        errors[field.id] = `${field.label} must be at least ${field.min_length} characters.`;
+      } else if (field.max_length != null && text.length > Number(field.max_length)) {
+        errors[field.id] = `${field.label} must be ${field.max_length} characters or fewer.`;
+      }
+    } else if (field.type === "email") {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text)) {
         errors[field.id] = `Enter a valid email address for ${field.label}.`;
       }
@@ -57,6 +89,10 @@ export function validateRegistrationValues(fields, values) {
       const num = Number(text);
       if (!Number.isFinite(num)) {
         errors[field.id] = `Enter a valid number for ${field.label}.`;
+      } else if (field.min_value != null && num < Number(field.min_value)) {
+        errors[field.id] = `${field.label} must be at least ${field.min_value}.`;
+      } else if (field.max_value != null && num > Number(field.max_value)) {
+        errors[field.id] = `${field.label} must be ${field.max_value} or less.`;
       }
     } else if (field.type === "date") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) {
@@ -250,6 +286,22 @@ export function DynamicRegistrationForm({
                       </option>
                     ))}
                   </select>
+                ) : field.type === "file" ? (
+                  <div>
+                    <input
+                      id={controlId}
+                      type="file"
+                      accept=".pdf,image/png,image/jpeg"
+                      required={field.required}
+                      onChange={(e) => setValue(field.id, e.target.files?.[0] || null)}
+                      className={inputBaseClass}
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {values[field.id]?.name
+                        ? `Selected: ${values[field.id].name}`
+                        : "PDF, PNG, or JPEG up to 5 MB."}
+                    </p>
+                  </div>
                 ) : (
                   <input
                     id={controlId}

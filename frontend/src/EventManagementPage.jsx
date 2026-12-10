@@ -212,7 +212,7 @@ function ConfirmActionModal({
   );
 }
 
-function ParticipantModal({ detail, loading, error, onClose }) {
+function ParticipantModal({ eventId, detail, loading, error, onClose }) {
   useEffect(() => {
     function onKeyDown(e) {
       if (e.key === "Escape") onClose();
@@ -326,7 +326,23 @@ function ParticipantModal({ detail, loading, error, onClose }) {
                         {field.label}
                       </dt>
                       <dd className="max-w-sm whitespace-pre-line text-right text-sm font-medium text-ink">
-                        {Array.isArray(field.value) ? (
+                        {field.type === "file" &&
+                        field.value &&
+                        typeof field.value === "object" &&
+                        field.value.storage_name ? (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <span className="truncate text-xs text-muted">
+                              {field.value.original_name || "Uploaded file"}
+                            </span>
+                            <a
+                              href={`/api/events/${eventId}/participants/${detail.id}/files/${field.id}`}
+                              download={field.value.original_name || undefined}
+                              className="inline-flex items-center rounded-md border border-border bg-white px-2.5 py-1 text-xs font-semibold text-primary hover:bg-slate-50"
+                            >
+                              Download file
+                            </a>
+                          </div>
+                        ) : Array.isArray(field.value) ? (
                           field.value.length > 0 ? (
                             <span className="inline-flex flex-wrap justify-end gap-1.5">
                               {field.value.map((opt) => (
@@ -938,6 +954,7 @@ export function EventManagementPage() {
 
       {detailOpen && (
         <ParticipantModal
+          eventId={eventId}
           detail={selectedDetail}
           loading={detailLoading}
           error={detailError}

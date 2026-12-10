@@ -4,7 +4,14 @@ from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import select
 
 from app.auth import Current
@@ -28,7 +35,9 @@ FIELD_TYPES = (
     "radio",
     "checkbox",
     "date",
+    "file",
 )
+TEXT_RULE_TYPES = {"short_text", "long_text"}
 
 DEFAULT_FIELDS = [
     {
@@ -68,9 +77,14 @@ class FormFieldConfig(BaseModel):
         "radio",
         "checkbox",
         "date",
+        "file",
     ]
     required: bool = False
     options: list[str] = Field(default_factory=list, max_length=50)
+    min_length: int | None = Field(default=None, ge=0, le=5000)
+    max_length: int | None = Field(default=None, ge=1, le=5000)
+    min_value: float | None = None
+    max_value: float | None = None
 
     @field_validator("id")
     @classmethod
@@ -106,6 +120,37 @@ class FormFieldConfig(BaseModel):
             cleaned.append(item)
         return cleaned
 
+    @model_validator(mode="after")
+    def validate_rules(self):
+        if self.type not in TEXT_RULE_TYPES:
+            if self.min_length is not None or self.max_length is not None:
+                raise ValueError(
+                    "Length validation rules only apply to short text and long text fields."
+                )
+        elif (
+            self.min_length is not None
+            and self.max_length is not None
+            and self.min_length > self.max_length
+        ):
+            raise ValueError("Minimum length cannot exceed maximum length.")
+
+        if self.type != "number":
+            if self.min_value is not None or self.max_value is not None:
+                raise ValueError("Numeric min/max rules only apply to number fields.")
+        else:
+            for num in (self.min_value, self.max_value):
+                if num is not None and not math.isfinite(num):
+                    raise ValueError(
+                        "Numeric validation bounds must be finite numbers."
+                    )
+            if (
+                self.min_value is not None
+                and self.max_value is not None
+                and self.min_value > self.max_value
+            ):
+                raise ValueError("Minimum value cannot exceed maximum value.")
+        return self
+
 
 class RegistrationFormPayload(BaseModel):
     fields: list[FormFieldConfig] = Field(default_factory=list, max_length=50)
@@ -131,6 +176,12 @@ def validate_registration_answers(
         options = field.get("options") or []
         raw = answers.get(fid)
 
+        if ftype == "file":
+            has_file = isinstance(raw, dict) and bool(raw.get("storage_name"))
+            if required and not has_file:
+                errors[fid] = f"{label} is required."
+            continue
+
         if ftype == "checkbox":
             selected = raw if isinstance(raw, list) else ([] if raw is None else [raw])
             cleaned_list = [str(v).strip() for v in selected if str(v).strip()]
@@ -148,7 +199,14 @@ def validate_registration_answers(
                 errors[fid] = f"{label} is required."
             continue
 
-        if ftype == "email":
+        if ftype in TEXT_RULE_TYPES:
+            min_len = field.get("min_length")
+            max_len = field.get("max_length")
+            if min_len is not None and len(text_val) < int(min_len):
+                errors[fid] = f"{label} must be at least {int(min_len)} characters."
+            elif max_len is not None and len(text_val) > int(max_len):
+                errors[fid] = f"{label} must be {int(max_len)} characters or fewer."
+        elif ftype == "email":
             if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", text_val):
                 errors[fid] = f"Enter a valid email address for {label}."
         elif ftype == "phone":
@@ -163,6 +221,13 @@ def validate_registration_answers(
                     raise ValueError
             except ValueError:
                 errors[fid] = f"Enter a valid number for {label}."
+            else:
+                min_val = field.get("min_value")
+                max_val = field.get("max_value")
+                if min_val is not None and num < float(min_val):
+                    errors[fid] = f"{label} must be at least {min_val:g}."
+                elif max_val is not None and num > float(max_val):
+                    errors[fid] = f"{label} must be {max_val:g} or less."
         elif ftype == "date":
             try:
                 date.fromisoformat(text_val)
@@ -219,6 +284,10 @@ def save_registration_form(
                 type=field.type,
                 required=field.required,
                 options=options,
+                min_length=field.min_length,
+                max_length=field.max_length,
+                min_value=field.min_value,
+                max_value=field.max_value,
             )
         except ValidationError as exc:
             raise HTTPException(422, str(exc)) from None
