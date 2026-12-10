@@ -8,6 +8,7 @@ import { Dashboard } from "./components/Dashboard";
 import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
 import { ConfirmationPage } from "./ConfirmationPage";
+import { EventManagementPage } from "./EventManagementPage";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
 import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
 import { PublicEventPage } from "./PublicEventPage";
@@ -95,6 +96,7 @@ export function App() {
           <Route path="events" element={<EventsList />} />
           <Route path="events/new" element={<EventForm key="create" />} />
           <Route path="events/:eventId" element={<EventDetails />} />
+          <Route path="events/:eventId/manage" element={<EventManagementPage />} />
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
           <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
           <Route path="events/:eventId/registration-form" element={<RegistrationFormBuilder />} />

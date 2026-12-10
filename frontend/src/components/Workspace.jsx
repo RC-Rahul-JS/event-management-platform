@@ -19,6 +19,7 @@ function pageTitle(pathname) {
   if (/^\/events\/\d+\/registration-form$/.test(pathname)) return "Registration form";
   if (/^\/events\/\d+\/tickets$/.test(pathname)) return "Tickets & capacity";
   if (/^\/events\/\d+\/publish$/.test(pathname)) return "Publish event";
+  if (/^\/events\/\d+\/manage$/.test(pathname)) return "Event management";
   if (/^\/events\/\d+\/preview$/.test(pathname)) return "Landing page preview";
   if (/^\/events\/\d+\/edit$/.test(pathname)) return "Edit event";
   if (/^\/events\/\d+$/.test(pathname)) return "Event details";
