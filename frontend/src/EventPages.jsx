@@ -1,0 +1,961 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from "react-router-dom";
+import { Button } from "./components/Button";
+import { Input, Textarea } from "./components/FormFields";
+import { Icon } from "./components/Icon";
+import { Card, EmptyState, ErrorMessage, Loading, PageHeading } from "./components/UI";
+import { api } from "./lib/api";
+
+const CATEGORIES = [
+  "Conference",
+  "Workshop",
+  "Meetup",
+  "Hackathon",
+  "Webinar",
+  "Cultural",
+  "Sports",
+  "Community",
+];
+
+const WORKFLOW_STEPS = [
+  "Event Details",
+  "Landing Page",
+  "Registration Form",
+  "Tickets",
+  "Publish",
+];
+
+function errorMessage(err, fallback) {
+  return err.response?.data?.error?.message || fallback;
+}
+
+function imageError(file, label) {
+  if (!file || file.size === 0) return "";
+  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+    return `Choose a PNG or JPEG ${label} up to 2 MiB.`;
+  }
+  return "";
+}
+
+function formatTime(value) {
+  return value ? value.slice(0, 5) : "";
+}
+
+function WorkflowSteps() {
+  return (
+    <nav aria-label="Event setup steps" className="mb-5">
+      <ol className="grid gap-2 sm:grid-cols-5">
+        {WORKFLOW_STEPS.map((step, idx) => {
+          const active = idx === 0;
+          return (
+            <li
+              key={step}
+              aria-current={active ? "step" : undefined}
+              className={
+                "rounded-lg border px-3 py-2.5 text-xs " +
+                (active
+                  ? "border-primary bg-teal-50 font-semibold text-primary"
+                  : "border-border bg-white text-muted")
+              }
+            >
+              <span className="block text-[10px] uppercase tracking-wider">
+                Step {idx + 1}
+              </span>
+              <span className="mt-0.5 block">{step}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function DeleteDialog({ event, busy, onCancel, onConfirm }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (event && !dialog.open && dialog.showModal) dialog.showModal();
+    if (!event && dialog.open && dialog.close) dialog.close();
+  }, [event]);
+
+  if (!event) return null;
+  return (
+    <dialog
+      ref={ref}
+      open
+      aria-labelledby="delete-dialog-title"
+      className="m-auto w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-lg backdrop:bg-slate-900/40"
+    >
+      <h2 id="delete-dialog-title" className="text-lg font-semibold text-ink">
+        Delete event?
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted">
+        This permanently removes <strong className="text-ink">{event.name}</strong> and its uploaded media.
+      </p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <Button disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button variant="primary" disabled={busy} onClick={onConfirm}>
+          {busy ? "Deleting…" : "Confirm delete"}
+        </Button>
+      </div>
+    </dialog>
+  );
+}
+
+function ImagePicker({
+  id,
+  label,
+  help,
+  preview,
+  fileName,
+  existingUrl,
+  removed,
+  onSelect,
+  onToggleRemove,
+}) {
+  const displayUrl = preview || (!removed ? existingUrl : "");
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
+      <div className="relative flex items-center gap-3 rounded-lg border border-dashed border-slate-400 bg-canvas p-3 focus-within:ring-2 focus-within:ring-primary">
+        {displayUrl ? (
+          <img
+            src={displayUrl}
+            alt={`${label} preview`}
+            className="h-12 w-16 shrink-0 rounded-md border border-border bg-white object-cover"
+          />
+        ) : (
+          <span className="icon-box h-12 w-12">
+            <Icon name="upload" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-primary">
+            {fileName || (displayUrl ? "Replace image" : "Choose image (optional)")}
+          </p>
+          <p id={`${id}-help`} className="text-xs leading-5 text-muted">
+            {help}
+          </p>
+        </div>
+        <input
+          id={id}
+          type="file"
+          accept="image/png,image/jpeg"
+          aria-describedby={`${id}-help`}
+          onChange={onSelect}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
+      </div>
+      {existingUrl && !preview && (
+        <label className="mt-2 inline-flex items-center gap-2 text-xs text-muted">
+          <input
+            type="checkbox"
+            checked={removed}
+            onChange={(e) => onToggleRemove(e.target.checked)}
+          />
+          Remove current {label.toLowerCase()}
+        </label>
+      )}
+    </div>
+  );
+}
+
+export function EventsList() {
+  const location = useLocation();
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState(location.state?.notice || "");
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    const qs = params.toString();
+    api
+      .get(`/events${qs ? `?${qs}` : ""}`)
+      .then(({ data }) => {
+        if (active) setEvents(data);
+      })
+      .catch((err) => {
+        if (active) setError(errorMessage(err, "Unable to load events. Please try again."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [search, statusFilter, attempt]);
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setError("");
+    try {
+      await api.delete(`/events/${pendingDelete.id}`);
+      setEvents((prev) => prev.filter((item) => item.id !== pendingDelete.id));
+      setPendingDelete(null);
+      setNotice("Event deleted.");
+    } catch (err) {
+      setError(errorMessage(err, "Could not delete the event. Please try again."));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeading
+        label="Event management"
+        title="My events"
+        action={
+          <Link to="/events/new" className="btn btn-primary">
+            <Icon name="plus" size={16} />
+            Create event
+          </Link>
+        }
+      >
+        Create, search, inspect and maintain events owned by your organization.
+      </PageHeading>
+
+      {notice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900"
+        >
+          {notice}
+        </p>
+      )}
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_13rem]">
+        <input
+          type="search"
+          aria-label="Search events"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by event name, category or venue…"
+          className="control"
+        />
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="control"
+        >
+          <option value="all">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="published">Published</option>
+          <option value="closed">Closed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
+
+      <ErrorMessage>{error}</ErrorMessage>
+
+      {loading ? (
+        <Card className="p-6">
+          <Loading>Loading your events…</Loading>
+        </Card>
+      ) : error && events.length === 0 ? (
+        <Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
+      ) : events.length === 0 ? (
+        <Card>
+          <EmptyState
+            title="No events found"
+            description="Create an event to configure its details, location, organizer info, banner and logo."
+            action={
+              <Link to="/events/new" className="btn btn-primary">
+                <Icon name="plus" size={16} />
+                Create event
+              </Link>
+            }
+          />
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {events.map((ev) => {
+            const thumb = ev.has_banner
+              ? `/api/events/${ev.id}/banner`
+              : ev.has_logo
+                ? `/api/events/${ev.id}/logo`
+                : "";
+            return (
+              <Card key={ev.id} className="overflow-hidden">
+                {thumb ? (
+                  <img
+                    src={thumb}
+                    alt={`${ev.name} thumbnail`}
+                    className="h-36 w-full border-b border-border bg-canvas object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 items-center justify-between border-b border-border bg-teal-50 px-5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                      {ev.category}
+                    </span>
+                    <Icon name="calendar" className="text-primary" />
+                  </div>
+                )}
+                <div className="p-5">
+                  <div className="flex items-start gap-3">
+                    {ev.has_logo && (
+                      <img
+                        src={`/api/events/${ev.id}/logo`}
+                        alt={`${ev.name} logo`}
+                        className="h-11 w-11 shrink-0 rounded-lg border border-border bg-white object-contain"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate text-lg font-semibold text-ink">
+                          {ev.name}
+                        </h2>
+                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium capitalize text-primary">
+                          {ev.event_type}
+                        </span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-xs capitalize text-muted">
+                          {ev.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-medium text-primary">
+                        {ev.category}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted">
+                    {ev.description}
+                  </p>
+
+                  <dl className="mt-4 grid gap-2 border-t border-border pt-3 text-xs text-muted">
+                    <div className="flex items-center gap-2">
+                      <Icon name="calendar" size={14} />
+                      <span>
+                        {ev.event_date} · {formatTime(ev.start_time)}–{formatTime(ev.end_time)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Icon name={ev.event_type === "online" ? "globe" : "mapPin"} size={14} />
+                      <span className="truncate">
+                        {ev.event_type === "online" ? ev.online_event_url : ev.venue}
+                      </span>
+                    </div>
+                  </dl>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                    <Link to={`/events/${ev.id}`} className="btn btn-secondary">
+                      View
+                    </Link>
+                    <Link to={`/events/${ev.id}/edit`} className="btn btn-secondary">
+                      <Icon name="edit" size={15} />
+                      Edit
+                    </Link>
+                    <Button onClick={() => setPendingDelete(ev)}>
+                      <Icon name="trash" size={15} />
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <DeleteDialog
+        event={pendingDelete}
+        busy={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
+    </>
+  );
+}
+
+export function EventDetails() {
+  const { eventId } = useParams();
+  const navigate = useNavigate();
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    api
+      .get(`/events/${eventId}`)
+      .then(({ data }) => {
+        if (active) setEvent(data);
+      })
+      .catch((err) => {
+        if (active) setError(errorMessage(err, "Unable to load event details."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventId]);
+
+  async function confirmDelete() {
+    setDeleting(true);
+    setError("");
+    try {
+      await api.delete(`/events/${eventId}`);
+      navigate("/events", { replace: true, state: { notice: "Event deleted." } });
+    } catch (err) {
+      setError(errorMessage(err, "Could not delete the event."));
+      setConfirmOpen(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <Card className="p-6">
+        <Loading>Loading event details…</Loading>
+      </Card>
+    );
+  }
+
+  if (error || !event) {
+    return (
+      <Card className="p-6">
+        <ErrorMessage>{error || "Event not found."}</ErrorMessage>
+        <Link to="/events" className="btn btn-secondary mt-2">
+          Back to events
+        </Link>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <PageHeading
+        label={`${event.category} · ${event.status}`}
+        title={event.name}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link to="/events" className="btn btn-secondary">
+              Back to events
+            </Link>
+            <Link to={`/events/${event.id}/edit`} className="btn btn-primary">
+              <Icon name="edit" size={15} />
+              Edit event
+            </Link>
+            <Button onClick={() => setConfirmOpen(true)}>
+              <Icon name="trash" size={15} />
+              Delete
+            </Button>
+          </div>
+        }
+      >
+        Event details are saved. Remaining setup steps will unlock in subsequent phases.
+      </PageHeading>
+
+      <WorkflowSteps />
+
+      <Card className="overflow-hidden">
+        {event.has_banner && (
+          <img
+            src={`/api/events/${event.id}/banner`}
+            alt={`${event.name} banner`}
+            className="h-56 w-full border-b border-border object-cover"
+          />
+        )}
+        <div className="space-y-6 p-6">
+          <div className="flex flex-wrap items-center gap-4">
+            {event.has_logo && (
+              <img
+                src={`/api/events/${event.id}/logo`}
+                alt={`${event.name} logo`}
+                className="h-16 w-16 rounded-xl border border-border bg-white object-contain"
+              />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold capitalize text-primary">
+                {event.event_type}
+              </span>
+              <span className="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize text-muted">
+                Status: {event.status}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+              Description
+            </h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink">
+              {event.description}
+            </p>
+          </div>
+
+          <dl className="grid gap-4 border-t border-border pt-5 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">Date & time</dt>
+              <dd className="mt-1 font-medium">
+                {event.event_date} · {formatTime(event.start_time)}–{formatTime(event.end_time)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">
+                {event.event_type === "online" ? "Online event URL" : "Venue"}
+              </dt>
+              <dd className="mt-1 break-words font-medium">
+                {event.event_type === "online"
+                  ? event.online_event_url
+                  : event.venue}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Organizer</dt>
+              <dd className="mt-1 font-medium">{event.organizer_name}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Contact</dt>
+              <dd className="mt-1 font-medium">
+                {event.contact_email} · {event.contact_phone}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </Card>
+
+      <DeleteDialog
+        event={confirmOpen ? event : null}
+        busy={deleting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={confirmDelete}
+      />
+    </>
+  );
+}
+
+const emptyForm = {
+  name: "",
+  category: "",
+  description: "",
+  event_date: "",
+  start_time: "",
+  end_time: "",
+  event_type: "offline",
+  venue: "",
+  online_event_url: "",
+  organizer_name: "",
+  contact_email: "",
+  contact_phone: "",
+};
+
+export function EventForm() {
+  const { eventId } = useParams();
+  const isEdit = Boolean(eventId);
+  const org = useOutletContext();
+  const navigate = useNavigate();
+  const errorRef = useRef(null);
+
+  const [values, setValues] = useState(() => ({
+    ...emptyForm,
+    organizer_name: org?.name || "",
+    contact_email: org?.email || "",
+    contact_phone: org?.phone || "",
+  }));
+  const [hasExistingBanner, setHasExistingBanner] = useState(false);
+  const [hasExistingLogo, setHasExistingLogo] = useState(false);
+  const [removeBanner, setRemoveBanner] = useState(false);
+  const [removeLogo, setRemoveLogo] = useState(false);
+  const [bannerFile, setBannerFile] = useState(null);
+  const [logoFile, setLogoFile] = useState(null);
+  const [bannerPreview, setBannerPreview] = useState("");
+  const [logoPreview, setLogoPreview] = useState("");
+  const [loading, setLoading] = useState(isEdit);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!bannerFile) {
+      setBannerPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(bannerFile);
+    setBannerPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [bannerFile]);
+
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(logoFile);
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logoFile]);
+
+  useEffect(() => {
+    if (!isEdit) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    api
+      .get(`/events/${eventId}`)
+      .then(({ data }) => {
+        if (!active) return;
+        setValues({
+          name: data.name,
+          category: data.category,
+          description: data.description,
+          event_date: data.event_date,
+          start_time: formatTime(data.start_time),
+          end_time: formatTime(data.end_time),
+          event_type: data.event_type,
+          venue: data.venue || "",
+          online_event_url: data.online_event_url || "",
+          organizer_name: data.organizer_name,
+          contact_email: data.contact_email,
+          contact_phone: data.contact_phone,
+        });
+        setHasExistingBanner(Boolean(data.has_banner));
+        setHasExistingLogo(Boolean(data.has_logo));
+      })
+      .catch((err) => {
+        if (active) setError(errorMessage(err, "Unable to load this event."));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventId, isEdit]);
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
+
+  function updateField(field) {
+    return (e) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
+  }
+
+  function handleFile(setter, label, removeSetter) {
+    return (e) => {
+      const selected = e.target.files[0];
+      const problem = selected ? imageError(selected, label) : "";
+      e.target.setCustomValidity(problem);
+      setError(problem);
+      setter(problem ? null : selected || null);
+      if (selected && !problem) removeSetter(false);
+    };
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!values.name.trim() || !values.category.trim() || !values.description.trim()) {
+      setError("Event name, category, and description are required.");
+      return;
+    }
+    if (values.end_time <= values.start_time) {
+      setError("End time must be after start time.");
+      return;
+    }
+    if (values.event_type === "offline" && !values.venue.trim()) {
+      setError("Venue is required for offline events.");
+      return;
+    }
+    if (values.event_type === "online") {
+      const urlText = values.online_event_url.trim();
+      if (!/^https?:\/\/\S+$/i.test(urlText)) {
+        setError("Enter a valid online event URL starting with http:// or https://.");
+        return;
+      }
+    }
+    if (!values.organizer_name.trim()) {
+      setError("Organizer name is required.");
+      return;
+    }
+    const phone = values.contact_phone.trim();
+    const digits = phone.replace(/\D/g, "").length;
+    if (!/^\+?[0-9() .-]+$/.test(phone) || digits < 7 || digits > 15) {
+      setError("Enter a phone number with 7 to 15 digits.");
+      return;
+    }
+
+    const body = new FormData();
+    Object.entries(values).forEach(([key, val]) => body.append(key, val.trim()));
+    if (isEdit) {
+      body.append("remove_banner", removeBanner ? "true" : "false");
+      body.append("remove_logo", removeLogo ? "true" : "false");
+    }
+    if (bannerFile) body.append("banner", bannerFile);
+    if (logoFile) body.append("logo", logoFile);
+
+    setBusy(true);
+    setError("");
+    try {
+      if (isEdit) {
+        await api.put(`/events/${eventId}`, body);
+        navigate(`/events/${eventId}`, { replace: true });
+      } else {
+        await api.post("/events", body);
+        navigate("/events", {
+          replace: true,
+          state: { notice: "Event saved as draft." },
+        });
+      }
+    } catch (err) {
+      setError(errorMessage(err, "Unable to save event. Please check your inputs."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <Card className="p-6">
+        <Loading>Loading event details…</Loading>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <PageHeading
+        label="Event setup"
+        title={isEdit ? "Edit event" : "Create event"}
+        action={
+          <Link to="/events" className="btn btn-secondary">
+            Back to events
+          </Link>
+        }
+      >
+        Complete step 1 (Event Details). New events are saved as drafts until publishing is enabled.
+      </PageHeading>
+
+      <WorkflowSteps />
+
+      <Card className="p-5 sm:p-8">
+        <form className="grid gap-6" onSubmit={submit}>
+          <section className="grid gap-4">
+            <h2 className="text-base font-semibold text-ink">Basic Information</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Event name"
+                name="name"
+                required
+                maxLength={160}
+                value={values.name}
+                onChange={updateField("name")}
+                placeholder="e.g. Annual Tech Summit 2026"
+              />
+              <div>
+                <Input
+                  label="Category"
+                  name="category"
+                  list="event-categories"
+                  required
+                  maxLength={80}
+                  value={values.category}
+                  onChange={updateField("category")}
+                  placeholder="Conference, Workshop, Meetup..."
+                />
+                <datalist id="event-categories">
+                  {CATEGORIES.map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+            <Textarea
+              label="Description"
+              name="description"
+              required
+              maxLength={4000}
+              rows={4}
+              value={values.description}
+              onChange={updateField("description")}
+              placeholder="Describe what attendees can expect at this event."
+            />
+          </section>
+
+          <section className="grid gap-4 border-t border-border pt-5">
+            <h2 className="text-base font-semibold text-ink">Date and Time</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                label="Event date"
+                name="event_date"
+                type="date"
+                required
+                value={values.event_date}
+                onChange={updateField("event_date")}
+              />
+              <Input
+                label="Start time"
+                name="start_time"
+                type="time"
+                required
+                value={values.start_time}
+                onChange={updateField("start_time")}
+              />
+              <Input
+                label="End time"
+                name="end_time"
+                type="time"
+                required
+                value={values.end_time}
+                onChange={updateField("end_time")}
+              />
+            </div>
+          </section>
+
+          <section className="grid gap-4 border-t border-border pt-5">
+            <h2 className="text-base font-semibold text-ink">Location</h2>
+            <div className="grid gap-4 sm:grid-cols-[0.45fr_1fr]">
+              <div>
+                <label htmlFor="event-type" className="mb-1.5 block text-sm font-medium">
+                  Event type
+                </label>
+                <select
+                  id="event-type"
+                  name="event_type"
+                  className="control"
+                  value={values.event_type}
+                  onChange={updateField("event_type")}
+                >
+                  <option value="offline">Offline (In-person)</option>
+                  <option value="online">Online</option>
+                </select>
+              </div>
+              {values.event_type === "offline" ? (
+                <Input
+                  label="Venue"
+                  name="venue"
+                  required
+                  maxLength={255}
+                  value={values.venue}
+                  onChange={updateField("venue")}
+                  placeholder="Auditorium, Street, City"
+                />
+              ) : (
+                <Input
+                  label="Online event URL"
+                  name="online_event_url"
+                  type="url"
+                  required
+                  maxLength={500}
+                  value={values.online_event_url}
+                  onChange={updateField("online_event_url")}
+                  placeholder="https://meet.example.com/room"
+                />
+              )}
+            </div>
+          </section>
+
+          <section className="grid gap-4 border-t border-border pt-5">
+            <h2 className="text-base font-semibold text-ink">Organizer Information</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                label="Organizer name"
+                name="organizer_name"
+                required
+                maxLength={120}
+                value={values.organizer_name}
+                onChange={updateField("organizer_name")}
+              />
+              <Input
+                label="Contact email"
+                name="contact_email"
+                type="email"
+                required
+                maxLength={254}
+                value={values.contact_email}
+                onChange={updateField("contact_email")}
+              />
+              <Input
+                label="Contact phone"
+                name="contact_phone"
+                type="tel"
+                required
+                maxLength={32}
+                value={values.contact_phone}
+                onChange={updateField("contact_phone")}
+              />
+            </div>
+          </section>
+
+          <section className="grid gap-4 border-t border-border pt-5">
+            <h2 className="text-base font-semibold text-ink">Media</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ImagePicker
+                id="event-banner"
+                label="Event banner"
+                help="PNG or JPEG up to 2 MiB (recommended 16:9)."
+                preview={bannerPreview}
+                fileName={bannerFile?.name}
+                existingUrl={hasExistingBanner ? `/api/events/${eventId}/banner` : ""}
+                removed={removeBanner}
+                onSelect={handleFile(setBannerFile, "banner", setRemoveBanner)}
+                onToggleRemove={setRemoveBanner}
+              />
+              <ImagePicker
+                id="event-logo"
+                label="Event logo"
+                help="PNG or JPEG up to 2 MiB."
+                preview={logoPreview}
+                fileName={logoFile?.name}
+                existingUrl={hasExistingLogo ? `/api/events/${eventId}/logo` : ""}
+                removed={removeLogo}
+                onSelect={handleFile(setLogoFile, "logo", setRemoveLogo)}
+                onToggleRemove={setRemoveLogo}
+              />
+            </div>
+          </section>
+
+          {error && (
+            <div ref={errorRef} tabIndex="-1">
+              <ErrorMessage>{error}</ErrorMessage>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <Button type="submit" variant="primary" className="min-h-11" disabled={busy}>
+              {busy ? (
+                <Loading>{isEdit ? "Saving changes…" : "Saving draft…"}</Loading>
+              ) : isEdit ? (
+                "Save changes"
+              ) : (
+                "Save as Draft"
+              )}
+            </Button>
+            <Link to="/events" className="btn btn-secondary min-h-11">
+              Cancel
+            </Link>
+          </div>
+        </form>
+      </Card>
+    </>
+  );
+}

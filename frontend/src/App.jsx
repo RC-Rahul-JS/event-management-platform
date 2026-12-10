@@ -7,6 +7,7 @@ import { Workspace } from "./components/Workspace";
 import { Dashboard } from "./components/Dashboard";
 import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
+import { EventDetails, EventForm, EventsList } from "./EventPages";
 
 export function ServiceCard({ name, path, expected }) {
   const [message, setMessage] = useState("");
@@ -84,8 +85,11 @@ export function App() {
       <Routes>
         <Route index element={<Navigate to="/dashboard" replace/>}/>
         <Route element={<Workspace />}>
-
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="events" element={<EventsList />} />
+          <Route path="events/new" element={<EventForm key="create" />} />
+          <Route path="events/:eventId" element={<EventDetails />} />
+          <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
           <Route path="status" element={<Status />} />
         </Route>
           <Route path="login" element={<AccountForm key="login" />} />
@@ -93,14 +97,16 @@ export function App() {
           <Route
             path="*"
             element={
-              <>
-                <PageHeading label="404" title="Page unavailable">
-                  This workspace page does not exist.
-                </PageHeading>
-                <Link to="/" className="underline">
-                  Return to dashboard
-                </Link>
-              </>
+              <main className="mx-auto max-w-xl px-4 py-16">
+                <div className="panel p-6 sm:p-8">
+                  <PageHeading label="404" title="Page unavailable">
+                    This workspace page does not exist.
+                  </PageHeading>
+                  <Link to="/" className="account-link">
+                    Return to dashboard
+                  </Link>
+                </div>
+              </main>
             }
           />
       </Routes>
