@@ -293,6 +293,12 @@ it("edits landing content, adds and reorders sections, customizes appearance, an
 
   fireEvent.click(screen.getByRole("button", { name: /^2\. Sections/ }));
   fireEvent.click(screen.getByRole("button", { name: /\+ FAQs/ }));
+  fireEvent.change(screen.getByLabelText("Question"), {
+    target: { value: "Is parking available?" },
+  });
+  fireEvent.change(screen.getByLabelText("Answer"), {
+    target: { value: "Yes, free parking at Gate 1." },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Save Section" }));
   expect(await screen.findByText("Landing page changes saved.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Move FAQs up" }));

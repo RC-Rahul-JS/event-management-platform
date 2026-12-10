@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "./components/Button";
 import { Input, Textarea } from "./components/FormFields";
@@ -49,16 +49,16 @@ function createEmptySection(type, event) {
   if (type === "about") base.data = { image: null };
   if (type === "schedule") {
     base.data = {
-      items: [{ id: newId("sch"), time: "10:00 AM", title: "Session", description: "" }],
+      items: [{ id: newId("sch"), time: "", title: "", description: "" }],
     };
   }
   if (type === "speakers") {
     base.data = {
-      items: [{ id: newId("spk"), name: "Speaker Name", designation: "", description: "", photo: null }],
+      items: [{ id: newId("spk"), name: "", designation: "", description: "", photo: null }],
     };
   }
   if (type === "sponsors") {
-    base.data = { items: [{ id: newId("spn"), name: "Sponsor Name", logo: null }] };
+    base.data = { items: [{ id: newId("spn"), name: "", logo: null }] };
   }
   if (type === "venue") {
     base.data = {
@@ -70,7 +70,7 @@ function createEmptySection(type, event) {
   }
   if (type === "faq") {
     base.data = {
-      items: [{ id: newId("faq"), question: "Question?", answer: "Answer details." }],
+      items: [{ id: newId("faq"), question: "", answer: "" }],
     };
   }
   if (type === "contact") {
@@ -82,6 +82,65 @@ function createEmptySection(type, event) {
     };
   }
   return base;
+}
+
+function sectionMeta(type) {
+  return (
+    SECTION_CATALOG.find(([key]) => key === type) || [
+      type,
+      type,
+      "Customize this section.",
+    ]
+  );
+}
+
+function sectionSummary(section) {
+  const items = section.data?.items;
+  if (Array.isArray(items)) {
+    return `${items.length} ${items.length === 1 ? "item" : "items"}`;
+  }
+  if (section.type === "about") return section.content ? "Configured" : "Empty";
+  if (section.type === "venue") return section.data?.venue_name || "Location";
+  if (section.type === "contact") return section.data?.organizer_name || "Contact";
+  return "";
+}
+
+function validateLandingSections(sections) {
+  for (const sec of sections) {
+    if (!sec.title?.trim()) {
+      return "Every section must have a heading.";
+    }
+    const items = sec.data?.items || [];
+    if (sec.type === "schedule") {
+      for (let i = 0; i < items.length; i += 1) {
+        if (!items[i].time?.trim() || !items[i].title?.trim()) {
+          return `Enter both Time and Activity title for Schedule item #${i + 1} in "${sec.title}".`;
+        }
+      }
+    }
+    if (sec.type === "speakers") {
+      for (let i = 0; i < items.length; i += 1) {
+        if (!items[i].name?.trim()) {
+          return `Enter Speaker name for Speaker #${i + 1} in "${sec.title}".`;
+        }
+      }
+    }
+    if (sec.type === "sponsors") {
+      for (let i = 0; i < items.length; i += 1) {
+        if (!items[i].name?.trim()) {
+          return `Enter Sponsor name for Sponsor #${i + 1} in "${sec.title}".`;
+        }
+      }
+    }
+    if (sec.type === "faq") {
+      for (let i = 0; i < items.length; i += 1) {
+        if (!items[i].question?.trim() || !items[i].answer?.trim()) {
+          return `Enter both Question and Answer for FAQ #${i + 1} in "${sec.title}".`;
+        }
+      }
+    }
+  }
+  return "";
 }
 
 function validateImageFile(file) {
@@ -156,9 +215,11 @@ function SectionItemsEditor({
       <div className="space-y-3">
         {items.map((item, idx) => (
           <div key={item.id} className="grid gap-2 rounded-lg border border-border bg-canvas p-3">
+            <p className="text-xs font-semibold text-primary">Schedule Item #{idx + 1}</p>
             <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
               <Input
                 label="Time"
+                placeholder="e.g. 10:00 AM"
                 value={item.time}
                 maxLength={40}
                 onChange={(e) => {
@@ -169,6 +230,7 @@ function SectionItemsEditor({
               />
               <Input
                 label="Activity title"
+                placeholder="e.g. Opening Keynote"
                 value={item.title}
                 maxLength={160}
                 onChange={(e) => {
@@ -179,7 +241,8 @@ function SectionItemsEditor({
               />
             </div>
             <Input
-              label="Activity description"
+              label="Activity description (optional)"
+              placeholder="Short details about this session"
               value={item.description}
               maxLength={500}
               onChange={(e) => {
@@ -200,7 +263,7 @@ function SectionItemsEditor({
         <Button
           onClick={() =>
             updateData({
-              items: [...items, { id: newId("sch"), time: "11:00 AM", title: "New Session", description: "" }],
+              items: [...items, { id: newId("sch"), time: "", title: "", description: "" }],
             })
           }
         >
@@ -217,9 +280,11 @@ function SectionItemsEditor({
       <div className="space-y-3">
         {items.map((speaker, idx) => (
           <div key={speaker.id} className="grid gap-2 rounded-lg border border-border bg-canvas p-3">
+            <p className="text-xs font-semibold text-primary">Speaker #{idx + 1}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 label="Speaker name"
+                placeholder="e.g. Dr. Ananya Verma"
                 value={speaker.name}
                 maxLength={120}
                 onChange={(e) => {
@@ -229,7 +294,8 @@ function SectionItemsEditor({
                 }}
               />
               <Input
-                label="Designation"
+                label="Designation / Role"
+                placeholder="e.g. CTO, CloudTech"
                 value={speaker.designation}
                 maxLength={120}
                 onChange={(e) => {
@@ -240,7 +306,8 @@ function SectionItemsEditor({
               />
             </div>
             <Textarea
-              label="Short description"
+              label="Short bio (optional)"
+              placeholder="Brief introduction about the speaker"
               rows={2}
               maxLength={500}
               value={speaker.description}
@@ -255,7 +322,7 @@ function SectionItemsEditor({
                 {speaker.photo && (
                   <img
                     src={mediaUrl(eventId, speaker.photo)}
-                    alt={speaker.name}
+                    alt={speaker.name || "Speaker"}
                     className="h-10 w-10 rounded-full border border-border object-cover"
                   />
                 )}
@@ -289,7 +356,7 @@ function SectionItemsEditor({
         <Button
           onClick={() =>
             updateData({
-              items: [...items, { id: newId("spk"), name: "Speaker Name", designation: "", description: "", photo: null }],
+              items: [...items, { id: newId("spk"), name: "", designation: "", description: "", photo: null }],
             })
           }
         >
@@ -306,8 +373,10 @@ function SectionItemsEditor({
       <div className="space-y-3">
         {items.map((sponsor, idx) => (
           <div key={sponsor.id} className="grid gap-2 rounded-lg border border-border bg-canvas p-3">
+            <p className="text-xs font-semibold text-primary">Sponsor #{idx + 1}</p>
             <Input
-              label="Sponsor name"
+              label="Sponsor / Partner name"
+              placeholder="e.g. Hero Honda / Acme Corp"
               value={sponsor.name}
               maxLength={120}
               onChange={(e) => {
@@ -321,7 +390,7 @@ function SectionItemsEditor({
                 {sponsor.logo && (
                   <img
                     src={mediaUrl(eventId, sponsor.logo)}
-                    alt={sponsor.name}
+                    alt={sponsor.name || "Sponsor"}
                     className="h-9 w-9 rounded border border-border bg-white object-contain"
                   />
                 )}
@@ -355,7 +424,7 @@ function SectionItemsEditor({
         <Button
           onClick={() =>
             updateData({
-              items: [...items, { id: newId("spn"), name: "Sponsor Name", logo: null }],
+              items: [...items, { id: newId("spn"), name: "", logo: null }],
             })
           }
         >
@@ -404,8 +473,10 @@ function SectionItemsEditor({
       <div className="space-y-3">
         {items.map((faq, idx) => (
           <div key={faq.id} className="grid gap-2 rounded-lg border border-border bg-canvas p-3">
+            <p className="text-xs font-semibold text-primary">FAQ #{idx + 1}</p>
             <Input
               label="Question"
+              placeholder="e.g. Is registration free?"
               value={faq.question}
               maxLength={300}
               onChange={(e) => {
@@ -416,6 +487,7 @@ function SectionItemsEditor({
             />
             <Textarea
               label="Answer"
+              placeholder="Write a clear answer for attendees"
               rows={2}
               maxLength={1500}
               value={faq.answer}
@@ -437,7 +509,7 @@ function SectionItemsEditor({
         <Button
           onClick={() =>
             updateData({
-              items: [...items, { id: newId("faq"), question: "New question?", answer: "Answer" }],
+              items: [...items, { id: newId("faq"), question: "", answer: "" }],
             })
           }
         >
@@ -483,6 +555,7 @@ function SectionItemsEditor({
 
 export function LandingPageBuilder() {
   const { eventId } = useParams();
+  const editorRef = useRef(null);
   const [event, setEvent] = useState(null);
   const [landing, setLanding] = useState(null);
   const [tab, setTab] = useState("content");
@@ -588,9 +661,21 @@ export function LandingPageBuilder() {
     patchLanding({ sections: next });
   }
 
+  function openEditorFor(sectionId) {
+    setOpenSectionId(sectionId);
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }, 0);
+  }
+
   async function saveChanges(closeEditor = false) {
     if (!landing.heading.trim() || !landing.description.trim()) {
       setError("Main page heading and event description are required.");
+      return;
+    }
+    const sectionProblem = validateLandingSections(landing.sections || []);
+    if (sectionProblem) {
+      setError(sectionProblem);
       return;
     }
     setSaving(true);
@@ -705,7 +790,7 @@ export function LandingPageBuilder() {
         </Button>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[0.95fr_1.05fr]">
         <div className={mobilePane === "preview" ? "hidden lg:block" : "block"}>
           <Card className="p-5">
             <div className="mb-5 flex flex-wrap gap-2 border-b border-border pb-4" role="tablist">
@@ -886,13 +971,13 @@ export function LandingPageBuilder() {
                             type="button"
                             onClick={() => {
                               if (existing) {
-                                setOpenSectionId(existing.id);
+                                openEditorFor(existing.id);
                               } else {
                                 const created = createEmptySection(value, event);
                                 patchLanding({
                                   sections: [...landing.sections, created],
                                 });
-                                setOpenSectionId(created.id);
+                                openEditorFor(created.id);
                               }
                             }}
                             className={
@@ -911,87 +996,97 @@ export function LandingPageBuilder() {
                     </div>
                   </div>
 
-                  {activeSection && (
-                    <div className="space-y-4 rounded-xl border-2 border-primary/30 bg-white p-4 shadow-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
-                            {activeSection.type}
-                          </span>
-                          <h3 className="text-sm font-semibold text-ink">
-                            {activeSection.title}
-                          </h3>
+                  {activeSection && (() => {
+                    const [, typeLabel, typeDesc] = sectionMeta(activeSection.type);
+                    return (
+                      <div
+                        ref={editorRef}
+                        className="space-y-4 rounded-xl border-2 border-primary/40 bg-white p-4 shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-white">
+                                {typeLabel}
+                              </span>
+                              <span className="text-xs font-medium text-muted">
+                                Section editor
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs text-muted">{typeDesc}</p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              onClick={() => {
+                                const extra = createEmptySection(
+                                  activeSection.type,
+                                  event,
+                                );
+                                patchLanding({
+                                  sections: [...landing.sections, extra],
+                                });
+                                openEditorFor(extra.id);
+                              }}
+                            >
+                              + Add another
+                            </Button>
+                            <Button onClick={() => setOpenSectionId(null)}>
+                              Close
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
+
+                        <Input
+                          label="Section main heading (shown on event page)"
+                          hint="Rename if needed (for example: Featured Sponsors or Meet Our Speakers)."
+                          value={activeSection.title}
+                          maxLength={160}
+                          onChange={(e) => {
+                            const next = [...landing.sections];
+                            next[activeIndex] = {
+                              ...activeSection,
+                              title: e.target.value,
+                            };
+                            patchLanding({ sections: next });
+                          }}
+                        />
+
+                        <SectionItemsEditor
+                          eventId={eventId}
+                          section={activeSection}
+                          uploadingKey={uploadingKey}
+                          onUploadImage={uploadImage}
+                          onChangeSection={(updated) => {
+                            const next = [...landing.sections];
+                            next[activeIndex] = updated;
+                            patchLanding({ sections: next });
+                          }}
+                        />
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                           <Button
                             onClick={() => {
-                              const extra = createEmptySection(
-                                activeSection.type,
-                                event,
-                              );
                               patchLanding({
-                                sections: [...landing.sections, extra],
+                                sections: landing.sections.filter(
+                                  (item) => item.id !== activeSection.id,
+                                ),
                               });
-                              setOpenSectionId(extra.id);
+                              setOpenSectionId(null);
                             }}
                           >
-                            + Add another
+                            Remove section
                           </Button>
-                          <Button onClick={() => setOpenSectionId(null)}>
-                            Close
+                          <Button
+                            variant="primary"
+                            disabled={saving}
+                            onClick={() => saveChanges(true)}
+                          >
+                            {saving ? <Loading>Saving…</Loading> : "Save Section"}
                           </Button>
                         </div>
                       </div>
-
-                      <Input
-                        label="Section title"
-                        value={activeSection.title}
-                        maxLength={160}
-                        onChange={(e) => {
-                          const next = [...landing.sections];
-                          next[activeIndex] = {
-                            ...activeSection,
-                            title: e.target.value,
-                          };
-                          patchLanding({ sections: next });
-                        }}
-                      />
-
-                      <SectionItemsEditor
-                        eventId={eventId}
-                        section={activeSection}
-                        uploadingKey={uploadingKey}
-                        onUploadImage={uploadImage}
-                        onChangeSection={(updated) => {
-                          const next = [...landing.sections];
-                          next[activeIndex] = updated;
-                          patchLanding({ sections: next });
-                        }}
-                      />
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                        <Button
-                          onClick={() => {
-                            patchLanding({
-                              sections: landing.sections.filter(
-                                (item) => item.id !== activeSection.id,
-                              ),
-                            });
-                            setOpenSectionId(null);
-                          }}
-                        >
-                          Remove section
-                        </Button>
-                        <Button
-                          variant="primary"
-                          disabled={saving}
-                          onClick={() => saveChanges(true)}
-                        >
-                          {saving ? <Loading>Saving…</Loading> : "Save Section"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   <div className="rounded-xl border border-border bg-white p-4">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1020,57 +1115,77 @@ export function LandingPageBuilder() {
                       </p>
                     ) : (
                       <ol className="space-y-2">
-                        {landing.sections.map((section, idx) => (
-                          <li
-                            key={section.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <span className="text-xs font-semibold text-muted">
-                                #{idx + 1}
-                              </span>
-                              <span className="truncate text-sm font-medium text-ink">
-                                {section.title}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              <Button
-                                onClick={() => setOpenSectionId(section.id)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                disabled={idx === 0}
-                                aria-label={`Move ${section.title} up`}
-                                onClick={() => moveSection(idx, -1)}
-                              >
-                                Up
-                              </Button>
-                              <Button
-                                disabled={idx === landing.sections.length - 1}
-                                aria-label={`Move ${section.title} down`}
-                                onClick={() => moveSection(idx, 1)}
-                              >
-                                Down
-                              </Button>
-                              <Button
-                                aria-label={`Remove ${section.title}`}
-                                onClick={() => {
-                                  if (openSectionId === section.id) {
-                                    setOpenSectionId(null);
-                                  }
-                                  patchLanding({
-                                    sections: landing.sections.filter(
-                                      (item) => item.id !== section.id,
-                                    ),
-                                  });
-                                }}
-                              >
-                                Remove
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
+                        {landing.sections.map((section, idx) => {
+                          const [, typeLabel] = sectionMeta(section.type);
+                          const summary = sectionSummary(section);
+                          const isEditing = openSectionId === section.id;
+                          return (
+                            <li
+                              key={section.id}
+                              className={
+                                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 " +
+                                (isEditing
+                                  ? "border-primary bg-teal-50/50"
+                                  : "border-border bg-canvas")
+                              }
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-semibold text-muted">
+                                    #{idx + 1}
+                                  </span>
+                                  <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-primary border border-teal-200">
+                                    {typeLabel}
+                                  </span>
+                                  <span className="truncate text-sm font-semibold text-ink">
+                                    {section.title}
+                                  </span>
+                                </div>
+                                {summary && (
+                                  <p className="mt-0.5 pl-6 text-xs text-muted">
+                                    {summary}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                <Button
+                                  onClick={() => openEditorFor(section.id)}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  disabled={idx === 0}
+                                  aria-label={`Move ${section.title} up`}
+                                  onClick={() => moveSection(idx, -1)}
+                                >
+                                  Up
+                                </Button>
+                                <Button
+                                  disabled={idx === landing.sections.length - 1}
+                                  aria-label={`Move ${section.title} down`}
+                                  onClick={() => moveSection(idx, 1)}
+                                >
+                                  Down
+                                </Button>
+                                <Button
+                                  aria-label={`Remove ${section.title}`}
+                                  onClick={() => {
+                                    if (openSectionId === section.id) {
+                                      setOpenSectionId(null);
+                                    }
+                                    patchLanding({
+                                      sections: landing.sections.filter(
+                                        (item) => item.id !== section.id,
+                                      ),
+                                    });
+                                  }}
+                                >
+                                  Remove
+                                </Button>
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ol>
                     )}
                   </div>
@@ -1191,7 +1306,12 @@ export function LandingPageBuilder() {
           </Card>
         </div>
 
-        <div className={mobilePane === "editor" ? "hidden lg:block" : "block"}>
+        <div
+          className={
+            (mobilePane === "editor" ? "hidden lg:block" : "block") +
+            " lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1"
+          }
+        >
           <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted">
             <span>Live preview</span>
             <span>{theme.font_family} · {landing.template}</span>
