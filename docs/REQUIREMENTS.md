@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1, 2, and 3 are implemented. Module 4 has not started.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1, 2, 3, and 4 are implemented. Module 5 has not started.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -29,6 +29,13 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `14` Pytest tests passed (1 Starlette `httpx`/`httpx2` deprecation warning).
 - [x] Frontend checks: `eslint .` passed, `7` Vitest tests passed, and `vite build` succeeded (110 modules transformed).
 
+## Phase 03 verification
+
+- [x] Applied `backend/sql/003_event_landing_pages.sql` to local MySQL `eventflow` and verified `event_landing_pages` (`event_id` unique FK + JSON columns).
+- [x] Verified default landing page hydration, custom heading/description/highlights, all 7 editable section types (`about`, `schedule`, `speakers`, `sponsors`, `venue`, `faq`, `contact`), section reordering, theme colors/fonts validation, image uploads/cleanup, `LandingPageRenderer` live & full-page owner draft preview, and cross-organization `404` isolation against SQLite unit tests and an isolated MySQL integration smoke run.
+- [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `17` Pytest tests passed (1 Starlette `httpx`/`httpx2` deprecation warning).
+- [x] Frontend checks: `eslint .` passed, `9` Vitest tests passed, and `vite build` succeeded (112 modules transformed).
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
@@ -36,7 +43,7 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 | [x] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Login, logout, private dashboard and server-side ownership checks are verified for profiles/logos. Extend isolation tests to events, participants and exports when those modules exist. |
 | [x] 2. Organization dashboard | Real backend summary (`GET /api/dashboard`) computes `total_events`, `active_events` (published upcoming only), chronological `upcoming_events` and `past_events`, `total_registrations: 0`, and `recent_registrations: []`, with quick **Create event** actions. Registration counts will populate once Module 8 ships. |
 | [x] 3. Event creation | Implemented `POST/GET/PUT/DELETE /api/events` and `/events`, `/events/new`, `/events/{id}`, `/events/{id}/edit` covering `name`, `description`, `category`, `event_date`, `start_time`, `end_time`, `event_type` (`online`/`offline`), `venue`, `online_event_url`, `organizer_name`, `contact_email`, `contact_phone`, optional `banner` and `logo` uploads, and full client/server validation. |
-| [ ] 4. Landing page builder • highest priority | Build without code from at least one template. Edit headings, descriptions and highlights, upload banner/images, add/remove/reorder About, Schedule, Speakers/Guests, Sponsors, Venue, FAQ and Contact with up/down buttons. Change colors and fonts. Compare preview to published output. |
+| [x] 4. Landing page builder • highest priority | Implemented `event_landing_pages`, `GET/PUT /api/events/{id}/landing-page`, image upload/serving endpoints, `LandingPageBuilder` (`/events/{id}/landing-page`), `LandingPagePreview` (`/events/{id}/preview`), and reusable `LandingPageRenderer` with `classic`/`modern` templates, all 7 editable section types, up/down reordering, safe hex colors/fonts, and owner-only draft preview. Public comparison follows Phase 05 publishing. |
 | [ ] 5. Dynamic form builder • high priority | Add/remove required or optional fields for personal, contact, college/course/year and employment details. Test short/long text, email, phone, number, dropdown, radio, checkbox and date. Set custom options, validate required/email/phone, render the form on the public page and verify historical answers survive edits. |
 | [ ] 6. Tickets and capacity | Create multiple free categories, per-category quantities, event limit and start/end dates. Verify remaining seats and automatic closure. Race concurrent requests for the final seat and test the event-wide limit across categories. |
 | [ ] 7. Publishing | Use a unique readable URL. Visit without login, inspect published page, fill form and select ticket. Verify publishing, unpublishing and closing registrations independently. |

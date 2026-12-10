@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 02** adds the organization dashboard and event creation/management (`events` CRUD, media uploads, and real dashboard counts). Landing page builder, dynamic forms, ticketing, publishing, and participant registration are still pending.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 03** adds the no-code event landing page builder (`event_landing_pages` with JSON theme & section config, all 7 section types, image uploads, live preview, and authenticated draft preview). Dynamic forms, tickets, publishing, and participant registration are still pending.
 
 ## Run on Windows
 
@@ -36,6 +36,7 @@ After exiting the MySQL prompt, apply the repeatable schema from the repository 
 ```powershell
 Get-Content -Raw backend/sql/001_organizations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/002_events.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/003_event_landing_pages.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -142,4 +143,25 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 ### Assumptions & known limitations
 - Draft events are intentionally excluded from `active_events`; publishing transitions arrive in Phase 05.
 - Registration totals remain `0` and `recent_registrations` stays empty until participant registration is implemented.
-- The 5-step event setup indicator (`Event Details` through `Publish`) marks steps 2–5 as upcoming placeholders. Optional bonus multi-image gallery and promotional video URL are deferred until core builders are complete.
+- The 5-step event setup indicator (`Event Details` through `Publish`) marks steps 3–5 as upcoming placeholders. Optional bonus multi-image gallery and promotional video URL are deferred until core builders are complete.
+
+## Phase 03 walkthrough (Event Landing Page Builder)
+
+### Database schema (`backend/sql/003_event_landing_pages.sql`)
+- `event_landing_pages` has a unique foreign key `event_id -> events(id) ON DELETE CASCADE`, storing `template`, `heading`, `subheading`, `description`, `highlights` (`JSON`), `banner`, `theme_settings` (`JSON`), `sections` (`JSON`), `created_at`, and `updated_at`.
+- Landing page images are stored as PNGs under `backend/uploads/events` with an event-scoped prefix (`ev{event_id}_...`) and served only to the owning organization.
+
+### Phase 03 API endpoints
+- `GET /api/events/{event_id}/landing-page`: returns saved landing page configuration or sensible defaults generated from the event record without overwriting saved customizations.
+- `PUT /api/events/{event_id}/landing-page`: validates heading, description, highlights, banner reference, safe 6-digit hex theme colors, predefined font family (`sans`, `serif`, `mono`), and all 7 section types (`about`, `schedule`, `speakers`, `sponsors`, `venue`, `faq`, `contact`), persisting array order and cleaning up orphaned landing images.
+- `POST /api/events/{event_id}/landing-page/images` & `GET /api/events/{event_id}/landing-page/images/{filename}`: owner-checked image upload and retrieval for banners, about images, speaker photos, and sponsor logos.
+
+### Manual testing instructions
+1. Open an event from `/events` and click **Landing page** (`/events/{id}/landing-page`).
+2. Edit heading, subheading, description, highlights, and upload a custom banner in the **Content** tab while watching the live preview update.
+3. In **Sections**, add/remove items across About, Schedule, Speakers, Sponsors, Venue, FAQs, and Contact, and reorder sections with **Move up** / **Move down**.
+4. In **Appearance**, change primary/background/text colors, font family (`sans`, `serif`, `mono`), and surface style, then click **Preview** (`/events/{id}/preview`) to view unsaved edits or **Save Changes** and refresh to confirm persistence.
+
+### Assumptions & known limitations
+- Two layout templates (`classic` and `modern`) are provided via safe React rendering (`LandingPageRenderer`); arbitrary HTML/CSS/JS injection is disallowed.
+- Draft previews remain authenticated and restricted to the event owner; public URLs and registration submission open in Phases 04–05 (a non-interactive registration placeholder marks the Phase 04 integration point).
