@@ -5,6 +5,7 @@ from app.dashboard import router as dashboard_router
 from app.errors import error, install_handlers
 from app.events import router as events_router
 from app.health import router
+from app.landing_pages import router as landing_pages_router
 from app.organizations import router as organization_router
 
 app = FastAPI(
@@ -26,6 +27,8 @@ app.include_router(auth_router)
 app.include_router(events_router)
 
 app.include_router(dashboard_router)
+
+app.include_router(landing_pages_router)
 
 
 @app.middleware("http")

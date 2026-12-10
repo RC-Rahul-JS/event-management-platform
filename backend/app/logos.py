@@ -16,6 +16,7 @@ def save_image(
     directory: Path,
     max_dimensions: tuple[int, int],
     label: str = "image",
+    prefix: str = "",
 ) -> Path:
     """Validate, resize, convert to PNG, and store an uploaded image."""
     data = upload.file.read(MAX_BYTES + 1)
@@ -32,7 +33,7 @@ def save_image(
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         raise HTTPException(422, "Choose a valid PNG or JPEG image.") from None
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{uuid4().hex}.png"
+    path = directory / f"{prefix}{uuid4().hex}.png"
     try:
         image.save(path, format="PNG")
     except OSError:
@@ -45,6 +46,6 @@ def save_logo(upload: UploadFile) -> Path:
     return save_image(upload, LOGO_DIR, (512, 512), "logo")
 
 
-def save_event_image(upload: UploadFile, kind: str) -> Path:
+def save_event_image(upload: UploadFile, kind: str, prefix: str = "") -> Path:
     dimensions = (1600, 900) if kind == "banner" else (512, 512)
-    return save_image(upload, EVENT_MEDIA_DIR, dimensions, kind)
+    return save_image(upload, EVENT_MEDIA_DIR, dimensions, kind, prefix=prefix)

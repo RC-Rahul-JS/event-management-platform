@@ -340,10 +340,12 @@ def delete_event(event_id: int, org: Current, db: Database):
     db.commit()
     remove_media_file(banner_name)
     remove_media_file(logo_name)
+    if logos.EVENT_MEDIA_DIR.is_dir():
+        for extra in logos.EVENT_MEDIA_DIR.glob(f"ev{event_id}_*.png"):
+            extra.unlink(missing_ok=True)
 
 
-@router.get("/events/{event_id}/{kind}")
-def get_event_media(
+def serve_event_media(
     event_id: int,
     kind: Literal["banner", "logo"],
     org: Current,
@@ -357,3 +359,13 @@ def get_event_media(
     if not path.is_file():
         raise HTTPException(404, f"Event {kind} unavailable.")
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/events/{event_id}/banner")
+def get_event_banner(event_id: int, org: Current, db: Database):
+    return serve_event_media(event_id, "banner", org, db)
+
+
+@router.get("/events/{event_id}/logo")
+def get_event_logo(event_id: int, org: Current, db: Database):
+    return serve_event_media(event_id, "logo", org, db)
