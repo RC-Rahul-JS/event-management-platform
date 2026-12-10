@@ -562,6 +562,8 @@ export function LandingPageBuilder() {
   const [ticketState, setTicketState] = useState({ categories: null, availability: null });
   const [tab, setTab] = useState("content");
   const [openSectionId, setOpenSectionId] = useState(null);
+  const [dragIndex, setDragIndex] = useState(null);
+  const [dropIndex, setDropIndex] = useState(null);
   const [mobilePane, setMobilePane] = useState("editor");
   const [newHighlight, setNewHighlight] = useState("");
   const [loading, setLoading] = useState(true);
@@ -672,6 +674,24 @@ export function LandingPageBuilder() {
     if (target < 0 || target >= landing.sections.length) return;
     const next = [...landing.sections];
     [next[index], next[target]] = [next[target], next[index]];
+    patchLanding({ sections: next });
+  }
+
+  function reorderSections(fromIndex, toIndex) {
+    if (
+      fromIndex === null ||
+      toIndex === null ||
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= landing.sections.length ||
+      toIndex >= landing.sections.length
+    ) {
+      return;
+    }
+    const next = [...landing.sections];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
     patchLanding({ sections: next });
   }
 
@@ -831,16 +851,73 @@ export function LandingPageBuilder() {
 
             {tab === "content" && (
               <div className="space-y-4">
-                <div>
-                  <label htmlFor="lp-template" className="mb-1.5 block text-sm font-medium">
+                <div className="space-y-2.5">
+                  <label htmlFor="lp-template" className="block text-sm font-medium">
                     Template layout
                   </label>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {[
+                      [
+                        "conference",
+                        "Conference",
+                        "Full-width dark banner hero and multi-column cards",
+                      ],
+                      [
+                        "minimal",
+                        "Minimal",
+                        "Light split hero and single-column editorial layout",
+                      ],
+                    ].map(([tplId, tplLabel, tplDesc]) => {
+                      const activeTpl =
+                        landing.template === tplId ||
+                        (tplId === "conference" &&
+                          (landing.template === "classic" || landing.template === "modern"));
+                      return (
+                        <button
+                          key={tplId}
+                          type="button"
+                          aria-pressed={activeTpl}
+                          onClick={() => patchLanding({ template: tplId })}
+                          className={
+                            "rounded-xl border p-3 text-left transition-colors " +
+                            (activeTpl
+                              ? "border-primary bg-teal-50/60 ring-1 ring-primary"
+                              : "border-border bg-white hover:border-slate-300")
+                          }
+                        >
+                          <div className="mb-2 flex h-10 flex-col justify-between rounded-md border border-slate-200 bg-white p-1.5">
+                            {tplId === "conference" ? (
+                              <>
+                                <span className="block h-3.5 w-full rounded-sm bg-[#0B172A]" />
+                                <span className="grid grid-cols-2 gap-1">
+                                  <span className="block h-2 rounded-sm bg-slate-200" />
+                                  <span className="block h-2 rounded-sm bg-slate-200" />
+                                </span>
+                              </>
+                            ) : (
+                              <span className="grid h-full grid-cols-2 items-center gap-1.5">
+                                <span className="space-y-1">
+                                  <span className="block h-1.5 w-3/4 rounded bg-slate-800" />
+                                  <span className="block h-1.5 w-1/2 rounded bg-teal-500" />
+                                </span>
+                                <span className="block h-full rounded-sm bg-slate-200" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-semibold text-ink">{tplLabel}</p>
+                          <p className="mt-0.5 text-[11px] text-muted">{tplDesc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
                   <select
                     id="lp-template"
                     className="control"
                     value={landing.template}
                     onChange={(e) => patchLanding({ template: e.target.value })}
                   >
+                    <option value="conference">Conference</option>
+                    <option value="minimal">Minimal</option>
                     <option value="classic">Classic Hero</option>
                     <option value="modern">Modern Split Hero</option>
                   </select>
@@ -1139,18 +1216,51 @@ export function LandingPageBuilder() {
                           const [, typeLabel] = sectionMeta(section.type);
                           const summary = sectionSummary(section);
                           const isEditing = openSectionId === section.id;
+                          const isDragging = dragIndex === idx;
+                          const isDropTarget = dropIndex === idx && dragIndex !== idx;
                           return (
                             <li
                               key={section.id}
+                              draggable
+                              onDragStart={(e) => {
+                                setDragIndex(idx);
+                                setDropIndex(idx);
+                                e.dataTransfer?.setData("text/plain", String(idx));
+                              }}
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                if (dropIndex !== idx) setDropIndex(idx);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                reorderSections(dragIndex, idx);
+                                setDragIndex(null);
+                                setDropIndex(null);
+                              }}
+                              onDragEnd={() => {
+                                setDragIndex(null);
+                                setDropIndex(null);
+                              }}
                               className={
-                                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 " +
-                                (isEditing
-                                  ? "border-primary bg-teal-50/50"
-                                  : "border-border bg-canvas")
+                                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-all " +
+                                (isDragging
+                                  ? "border-dashed border-primary opacity-55"
+                                  : isDropTarget
+                                    ? "border-primary bg-teal-50/70 ring-2 ring-primary/40"
+                                    : isEditing
+                                      ? "border-primary bg-teal-50/50"
+                                      : "border-border bg-canvas")
                               }
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    aria-label={`Drag handle for ${section.title}`}
+                                    title="Drag to reorder section"
+                                    className="cursor-grab select-none rounded px-1 text-sm font-bold text-muted hover:text-ink"
+                                  >
+                                    ⋮⋮
+                                  </span>
                                   <span className="text-xs font-semibold text-muted">
                                     #{idx + 1}
                                   </span>

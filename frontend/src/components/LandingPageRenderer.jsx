@@ -31,6 +31,49 @@ export function mediaUrl(eventId, filename, publicSlug = null) {
   return `/api/events/${eventId}/landing-page/images/${filename}`;
 }
 
+export function galleryMediaUrl(eventId, filename, publicSlug = null) {
+  if (!filename) return "";
+  if (publicSlug) {
+    return `/api/public/events/${encodeURIComponent(publicSlug)}/images/${filename}`;
+  }
+  if (!eventId) return "";
+  return `/api/events/${eventId}/gallery/${filename}`;
+}
+
+function safeVideoEmbed(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (!["http:", "https:"].includes(parsed.protocol)) return null;
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      const vid = parsed.searchParams.get("v");
+      if (vid && /^[a-zA-Z0-9_-]{6,20}$/.test(vid)) {
+        return `https://www.youtube.com/embed/${vid}`;
+      }
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "embed" || parts[0] === "shorts") && parts[1] && /^[a-zA-Z0-9_-]{6,20}$/.test(parts[1])) {
+        return `https://www.youtube.com/embed/${parts[1]}`;
+      }
+    }
+    if (host === "youtu.be") {
+      const vid = parsed.pathname.split("/").filter(Boolean)[0];
+      if (vid && /^[a-zA-Z0-9_-]{6,20}$/.test(vid)) {
+        return `https://www.youtube.com/embed/${vid}`;
+      }
+    }
+    if (host === "vimeo.com") {
+      const vid = parsed.pathname.split("/").filter(Boolean)[0];
+      if (vid && /^\d{4,15}$/.test(vid)) {
+        return `https://player.vimeo.com/video/${vid}`;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function FaqAccordion({ items, primaryColor }) {
   const [openId, setOpenId] = useState(items[0]?.id || null);
   if (items.length === 0) {
@@ -419,7 +462,14 @@ export function LandingPageRenderer({
       : `/api/events/${event.id}/logo`
     : "";
   const isModern = landing.template === "modern";
+  const isMinimal = landing.template === "minimal";
   const sections = landing.sections || [];
+  const galleryImages = Array.isArray(event?.gallery_images)
+    ? event.gallery_images
+    : [];
+  const promoVideoUrl = event?.promo_video_url || "";
+  const embedSrc = safeVideoEmbed(promoVideoUrl);
+  const hasMediaSection = galleryImages.length > 0 || Boolean(promoVideoUrl);
 
   const hasTickets = Array.isArray(ticketCategories) && ticketCategories.length > 0;
   const isPublic = Boolean(publicSlug);
@@ -438,7 +488,9 @@ export function LandingPageRenderer({
 
   const containerClass = compact
     ? "mx-auto w-full px-4"
-    : "mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8";
+    : isMinimal
+      ? "mx-auto w-full max-w-4xl px-4 sm:px-6"
+      : "mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8";
 
   return (
     <div
@@ -485,134 +537,239 @@ export function LandingPageRenderer({
         </div>
       </header>
 
-      {/* Compact Attractive Hero Banner */}
-      <section
-        id="lp-hero"
-        className="relative isolate overflow-hidden bg-[#0B172A] text-white"
-      >
-        {bannerSrc && !isModern && (
-          <img
-            src={bannerSrc}
-            alt={landing.heading || event?.name || "Event banner"}
-            className="absolute inset-0 -z-20 h-full w-full object-cover"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10"
-          style={{
-            background:
-              bannerSrc && !isModern
-                ? `linear-gradient(95deg, rgba(11,23,42,0.92) 0%, rgba(11,23,42,0.75) 55%, rgba(11,23,42,0.48) 100%), radial-gradient(circle at bottom left, ${primaryColor}55 0%, transparent 55%)`
-                : `radial-gradient(circle at top right, ${primaryColor}55 0%, transparent 55%), linear-gradient(135deg, #0B172A 0%, #102A43 100%)`,
-          }}
-        />
-
-        <div
-          className={`${containerClass} ${
-            compact ? "py-6" : "py-8 sm:py-11"
-          } grid items-center gap-6 ${
-            isModern && bannerSrc && !compact ? "lg:grid-cols-[1.2fr_0.8fr]" : ""
-          }`}
+      {/* Hero: Minimal light split layout OR Conference full-width navy banner */}
+      {isMinimal ? (
+        <section
+          id="lp-hero"
+          data-template="minimal"
+          className="border-b border-slate-200 bg-white"
         >
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em]">
-              {event?.category && (
-                <span
-                  className="rounded-full px-2.5 py-0.5 text-white"
+          <div
+            className={`${containerClass} ${
+              compact ? "py-6" : "py-8 sm:py-12"
+            } grid items-center gap-6 ${bannerSrc && !compact ? "md:grid-cols-[1.15fr_0.85fr]" : ""}`}
+          >
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em]">
+                {event?.category && (
+                  <span style={{ color: primaryColor }}>{event.category}</span>
+                )}
+                {event?.event_type && (
+                  <span className="rounded-full border border-slate-200 px-2.5 py-0.5 capitalize text-slate-600">
+                    {event.event_type}
+                  </span>
+                )}
+              </div>
+
+              <h1
+                className={
+                  compact
+                    ? "mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+                    : "mt-2.5 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"
+                }
+              >
+                {landing.heading}
+              </h1>
+
+              {landing.subheading && (
+                <p className="mt-1.5 text-sm font-medium text-slate-600 sm:text-base">
+                  {landing.subheading}
+                </p>
+              )}
+
+              {landing.description && (
+                <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">
+                  {landing.description}
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-slate-700">
+                {event && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+                      <Icon name="calendar" size={14} />
+                      {event.event_date} · {formatTime(event.start_time)}–
+                      {formatTime(event.end_time)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+                      <Icon
+                        name={event.event_type === "online" ? "globe" : "mapPin"}
+                        size={14}
+                      />
+                      {event.event_type === "online"
+                        ? "Online Event"
+                        : event.venue || "Venue announced"}
+                    </span>
+                  </>
+                )}
+                <a
+                  href="#lp-register"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 font-semibold text-white shadow-sm"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  {event.category}
-                </span>
-              )}
-              {event?.event_type && (
-                <span className="rounded-full border border-white/25 px-2.5 py-0.5 capitalize">
-                  {event.event_type}
-                </span>
+                  Register for Free →
+                </a>
+              </div>
+
+              {(landing.highlights || []).length > 0 && (
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {landing.highlights.map((item, idx) => (
+                    <li
+                      key={`${idx}-${item}`}
+                      className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-700"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
 
-            <h1
-              className={
-                compact
-                  ? "mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl"
-                  : "mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl"
-              }
-            >
-              {landing.heading}
-            </h1>
-
-            {landing.subheading && (
-              <p className="mt-1.5 max-w-2xl text-sm text-slate-200 sm:text-base">
-                {landing.subheading}
-              </p>
-            )}
-
-            {landing.description && (
-              <p className="mt-2.5 max-w-3xl whitespace-pre-line text-xs leading-5 text-slate-300 sm:text-sm sm:leading-6">
-                {landing.description}
-              </p>
-            )}
-
-            <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-slate-100">
-              {event && (
-                <>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
-                    <Icon name="calendar" size={14} />
-                    {event.event_date} · {formatTime(event.start_time)}–
-                    {formatTime(event.end_time)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
-                    <Icon
-                      name={event.event_type === "online" ? "globe" : "mapPin"}
-                      size={14}
-                    />
-                    {event.event_type === "online"
-                      ? "Online Event"
-                      : event.venue || "Venue announced"}
-                  </span>
-                </>
-              )}
-              <a
-                href="#lp-register"
-                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 font-bold text-slate-950 shadow-sm"
-                style={{ backgroundColor: "#2DD4BF" }}
-              >
-                Register for Free →
-              </a>
-            </div>
-
-            {(landing.highlights || []).length > 0 && (
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {landing.highlights.map((item, idx) => (
-                  <li
-                    key={`${idx}-${item}`}
-                    className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white"
-                  >
-                    {item}
-                  </li>
-                ))}
-              </ul>
+            {bannerSrc && (
+              <img
+                src={bannerSrc}
+                alt={landing.heading || event?.name || "Event banner"}
+                className="h-44 w-full rounded-2xl border border-slate-200 object-cover shadow-sm sm:h-56"
+              />
             )}
           </div>
-
-          {isModern && bannerSrc && (
+        </section>
+      ) : (
+        <section
+          id="lp-hero"
+          data-template="conference"
+          className="relative isolate overflow-hidden bg-[#0B172A] text-white"
+        >
+          {bannerSrc && !isModern && (
             <img
               src={bannerSrc}
               alt={landing.heading || event?.name || "Event banner"}
-              className="h-44 w-full rounded-xl border border-white/20 object-cover shadow-lg lg:h-56"
+              className="absolute inset-0 -z-20 h-full w-full object-cover"
             />
           )}
-        </div>
-      </section>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10"
+            style={{
+              background:
+                bannerSrc && !isModern
+                  ? `linear-gradient(95deg, rgba(11,23,42,0.92) 0%, rgba(11,23,42,0.75) 55%, rgba(11,23,42,0.48) 100%), radial-gradient(circle at bottom left, ${primaryColor}55 0%, transparent 55%)`
+                  : `radial-gradient(circle at top right, ${primaryColor}55 0%, transparent 55%), linear-gradient(135deg, #0B172A 0%, #102A43 100%)`,
+            }}
+          />
 
-      {/* Compact Responsive Grid for All Configured Sections */}
+          <div
+            className={`${containerClass} ${
+              compact ? "py-6" : "py-8 sm:py-11"
+            } grid items-center gap-6 ${
+              isModern && bannerSrc && !compact ? "lg:grid-cols-[1.2fr_0.8fr]" : ""
+            }`}
+          >
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em]">
+                {event?.category && (
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-white"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {event.category}
+                  </span>
+                )}
+                {event?.event_type && (
+                  <span className="rounded-full border border-white/25 px-2.5 py-0.5 capitalize">
+                    {event.event_type}
+                  </span>
+                )}
+              </div>
+
+              <h1
+                className={
+                  compact
+                    ? "mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl"
+                    : "mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl"
+                }
+              >
+                {landing.heading}
+              </h1>
+
+              {landing.subheading && (
+                <p className="mt-1.5 max-w-2xl text-sm text-slate-200 sm:text-base">
+                  {landing.subheading}
+                </p>
+              )}
+
+              {landing.description && (
+                <p className="mt-2.5 max-w-3xl whitespace-pre-line text-xs leading-5 text-slate-300 sm:text-sm sm:leading-6">
+                  {landing.description}
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-slate-100">
+                {event && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+                      <Icon name="calendar" size={14} />
+                      {event.event_date} · {formatTime(event.start_time)}–
+                      {formatTime(event.end_time)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+                      <Icon
+                        name={event.event_type === "online" ? "globe" : "mapPin"}
+                        size={14}
+                      />
+                      {event.event_type === "online"
+                        ? "Online Event"
+                        : event.venue || "Venue announced"}
+                    </span>
+                  </>
+                )}
+                <a
+                  href="#lp-register"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 font-bold text-slate-950 shadow-sm"
+                  style={{ backgroundColor: "#2DD4BF" }}
+                >
+                  Register for Free →
+                </a>
+              </div>
+
+              {(landing.highlights || []).length > 0 && (
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {landing.highlights.map((item, idx) => (
+                    <li
+                      key={`${idx}-${item}`}
+                      className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {isModern && bannerSrc && (
+              <img
+                src={bannerSrc}
+                alt={landing.heading || event?.name || "Event banner"}
+                className="h-44 w-full rounded-xl border border-white/20 object-cover shadow-lg lg:h-56"
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Responsive Content Sections (Single column editorial in Minimal, 2-col grid in Conference) */}
       <main
         className={`${containerClass} ${
           compact ? "py-5" : "py-6 sm:py-8"
         }`}
       >
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div
+          className={
+            isMinimal
+              ? "grid items-start gap-5"
+              : "grid items-start gap-4 md:grid-cols-2"
+          }
+        >
           {sections.map((section) => (
             <RenderSection
               key={section.id}
@@ -623,6 +780,57 @@ export function LandingPageRenderer({
               surfaceStyle={theme.surface_style}
             />
           ))}
+
+          {hasMediaSection && (
+            <section
+              id="lp-media"
+              aria-label="Event media gallery and video"
+              className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${isMinimal ? "" : "md:col-span-2"}`}
+            >
+              <SectionHeading
+                eyebrow="Event Media"
+                title="Gallery & Promotional Video"
+                primaryColor={primaryColor}
+              />
+              {promoVideoUrl && (
+                <div className="mb-4">
+                  {embedSrc ? (
+                    <div className="aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+                      <iframe
+                        src={embedSrc}
+                        title={`${event?.name || "Event"} promotional video`}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    </div>
+                  ) : (
+                    <a
+                      href={promoVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-900 hover:border-slate-300"
+                    >
+                      <Icon name="globe" size={14} />
+                      Watch Promotional Video →
+                    </a>
+                  )}
+                </div>
+              )}
+              {galleryImages.length > 0 && (
+                <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+                  {galleryImages.map((fn) => (
+                    <img
+                      key={fn}
+                      src={galleryMediaUrl(event?.id, fn, publicSlug)}
+                      alt={`${event?.name || "Event"} gallery`}
+                      className="h-40 w-full rounded-xl border border-slate-200 object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Registration Section (integrated with dynamic form & ticket categories) */}
           <section

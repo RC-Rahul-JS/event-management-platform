@@ -71,7 +71,7 @@ class SectionInput(BaseModel):
 
 
 class LandingPagePayload(BaseModel):
-    template: Literal["classic", "modern"] = "classic"
+    template: Literal["conference", "minimal", "classic", "modern"] = "conference"
     heading: str = Field(min_length=1, max_length=200)
     subheading: str = Field(default="", max_length=300)
     description: str = Field(min_length=1, max_length=5000)
@@ -320,7 +320,7 @@ def build_default_landing_page(event: Event) -> LandingPageOut:
     return LandingPageOut(
         event=event_to_out(event),
         saved=False,
-        template="classic",
+        template="conference",
         heading=event.name,
         subheading=f"{event.category} · {event.event_date.isoformat()}",
         description=event.description,
