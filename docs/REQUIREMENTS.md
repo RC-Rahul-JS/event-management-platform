@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1, 2, 3, 4, and 5 are implemented. Module 6 (tickets) has not started.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1, 2, 3, 4, 5, 6, and 7 are implemented. Module 8 (participant registration) has not started.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -44,6 +44,13 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `21` Pytest tests passed (1 Starlette `httpx`/`httpx2` deprecation warning).
 - [x] Frontend checks: `eslint .` passed, `11` Vitest tests passed, and `vite build` succeeded (114 modules transformed).
 
+## Phase 05 verification
+
+- [x] Applied `backend/sql/005_tickets_and_publishing.sql` to local MySQL `eventflow` (`ticket_categories` table + `events.slug` unique index and registration settings columns) while keeping existing organization and event records intact.
+- [x] Verified free ticket category CRUD, duplicate/non-positive validation, event-wide cap (`min(category_remaining, event_remaining)`), registration date window and manual closure enforcement, unique stable public slugs, backend publish readiness validation, unauthenticated `/event/{slug}` + published-only public media access, unpublished `404` protection, and cross-organization `404` isolation.
+- [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `25` Pytest tests passed (1 Starlette `httpx`/`httpx2` deprecation warning).
+- [x] Frontend checks: `eslint .` passed, `13` Vitest tests passed, and `vite build` succeeded.
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
@@ -53,8 +60,8 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 | [x] 3. Event creation | Implemented `POST/GET/PUT/DELETE /api/events` and `/events`, `/events/new`, `/events/{id}`, `/events/{id}/edit` covering `name`, `description`, `category`, `event_date`, `start_time`, `end_time`, `event_type` (`online`/`offline`), `venue`, `online_event_url`, `organizer_name`, `contact_email`, `contact_phone`, optional `banner` and `logo` uploads, and full client/server validation. |
 | [x] 4. Landing page builder • highest priority | Implemented `event_landing_pages`, `GET/PUT /api/events/{id}/landing-page`, image upload/serving endpoints, `LandingPageBuilder` (`/events/{id}/landing-page`), `LandingPagePreview` (`/events/{id}/preview`), and reusable `LandingPageRenderer` with `classic`/`modern` templates, all 7 editable section types, up/down reordering, safe hex colors/fonts, and owner-only draft preview. Public comparison follows Phase 05 publishing. |
 | [x] 5. Dynamic form builder • high priority | Implemented `event_registration_forms`, `GET/PUT /api/events/{id}/registration-form`, `RegistrationFormBuilder` (`/events/{id}/registration-form`), `DynamicRegistrationForm`, and `validate_registration_answers` supporting all 9 field types (`short_text`, `long_text`, `email`, `phone`, `number`, `dropdown`, `radio`, `checkbox`, `date`), custom options, required/email/phone/number/date/choice validation, and automatic embedding inside `LandingPageRenderer` (`#lp-register`). Public submission & historical-answer verification follow Phase 05–06. |
-| [ ] 6. Tickets and capacity | Create multiple free categories, per-category quantities, event limit and start/end dates. Verify remaining seats and automatic closure. Race concurrent requests for the final seat and test the event-wide limit across categories. |
-| [ ] 7. Publishing | Use a unique readable URL. Visit without login, inspect published page, fill form and select ticket. Verify publishing, unpublishing and closing registrations independently. |
+| [x] 6. Tickets and capacity | Implemented `ticket_categories`, `GET /api/events/{id}/tickets`, `GET/PUT /api/events/{id}/registration-settings`, `POST/PUT/DELETE /api/events/{id}/tickets`, `TicketsPage` (`/events/{id}/tickets`), and reusable `compute_event_availability`/`validate_registration_eligibility` enforcing free categories, event cap, per-category cap, and date windows. Concurrent final-seat booking races follow Phase 06 submission. |
+| [x] 7. Publishing | Implemented unique stable event `slug`, `GET /api/events/{id}/publish-status`, `POST /api/events/{id}/publish|unpublish|registration-close|registration-open`, `PublishPage` (`/events/{id}/publish`), and unauthenticated `GET /api/public/events/{slug}` (+ published-only media) with `PublicEventPage` (`/event/{slug}`) integrating ticket category selection and `DynamicRegistrationForm`. |
 | [ ] 8. Participant registration | Save every submitted answer and selected category. Verify unique registration ID, confirmation page and SMTP confirmation email. Sandbox mail is acceptable. |
 | [ ] 9. Event dashboard | Verify total and category counts, seats remaining, full participant details, search by name/email/phone, ticket/date filters and CSV export. Edit event details, page and ticket categories. Test close, publish/unpublish and delete or cancel actions. |
 | [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Shell, service checks and account screens exist today. |

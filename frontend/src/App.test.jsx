@@ -443,3 +443,198 @@ it("integrates saved registration form into LandingPageRenderer preview", async 
   expect(screen.getByLabelText(/Full Name/)).toBeTruthy();
   expect(screen.queryByText("Registration opens in Phase 05")).toBeNull();
 });
+
+it("manages ticket categories, saves capacity settings, and handles publishing controls", async () => {
+  const settingsPayload = {
+    max_registrations: 150,
+    registration_start_at: "2026-12-12T09:00:00",
+    registration_end_at: "2026-12-19T18:00:00",
+    registration_closed: false,
+  };
+  let categories = [
+    {
+      id: 1,
+      event_id: 11,
+      name: "General Admission",
+      capacity: 100,
+      is_free: true,
+      registered_count: 0,
+      remaining: 100,
+      available: true,
+    },
+  ];
+  let eventState = {
+    ...sampleDashboard.upcoming_events[0],
+    slug: "tech-summit-2026",
+    status: "draft",
+    registration_closed: false,
+  };
+
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/tickets") {
+      return {
+        data: {
+          event: eventState,
+          settings: settingsPayload,
+          categories,
+          availability: {
+            max_registrations: settingsPayload.max_registrations,
+            total_registrations: 0,
+            event_remaining: 150,
+            accepting_registrations: eventState.status === "published",
+            state: eventState.status === "published" ? "open" : "unpublished",
+            message: "Free registration is open.",
+          },
+        },
+      };
+    }
+    if (path === "/events/11/publish-status") {
+      return {
+        data: {
+          event: eventState,
+          can_publish: true,
+          public_path: "/event/tech-summit-2026",
+          readiness: [
+            { key: "event_details", label: "Event details", ready: true, message: "Complete", link: "/events/11/edit" },
+            { key: "landing_page", label: "Landing page", ready: true, message: "Saved", link: "/events/11/landing-page" },
+            { key: "registration_form", label: "Registration form", ready: true, message: "3 fields", link: "/events/11/registration-form" },
+            { key: "tickets", label: "Tickets & capacity", ready: true, message: "Configured", link: "/events/11/tickets" },
+          ],
+          availability: {
+            state: eventState.registration_closed ? "manually_closed" : "open",
+            message: eventState.registration_closed
+              ? "Registrations have been closed by the organizer."
+              : "Free registration is open.",
+            accepting_registrations: eventState.status === "published" && !eventState.registration_closed,
+          },
+        },
+      };
+    }
+    return { data: {} };
+  });
+
+  const post = vi.spyOn(api, "post").mockImplementation(async (path, body) => {
+    if (path === "/events/11/tickets") {
+      const created = {
+        id: 2,
+        event_id: 11,
+        name: body.name,
+        capacity: body.capacity,
+        is_free: true,
+        registered_count: 0,
+        remaining: body.capacity,
+        available: true,
+      };
+      categories = [...categories, created];
+      return { data: created };
+    }
+    if (path === "/events/11/publish") {
+      eventState = { ...eventState, status: "published" };
+      return {
+        data: {
+          event: eventState,
+          can_publish: true,
+          public_path: "/event/tech-summit-2026",
+          readiness: [],
+          availability: { state: "open", message: "Free registration is open.", accepting_registrations: true },
+        },
+      };
+    }
+    if (path === "/events/11/registration-close") {
+      eventState = { ...eventState, registration_closed: true };
+      return {
+        data: {
+          event: eventState,
+          can_publish: true,
+          public_path: "/event/tech-summit-2026",
+          readiness: [],
+          availability: { state: "manually_closed", message: "Registrations have been closed by the organizer.", accepting_registrations: false },
+        },
+      };
+    }
+    return { data: {} };
+  });
+  vi.spyOn(api, "put").mockResolvedValue({
+    data: {
+      event: eventState,
+      settings: settingsPayload,
+      categories,
+      availability: { total_registrations: 0, event_remaining: 150 },
+    },
+  });
+
+  visit("/events/11/tickets");
+  expect(await screen.findByText("Tickets and Capacity")).toBeTruthy();
+  expect(screen.getByText("General Admission")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add Category" }));
+  fireEvent.change(screen.getByLabelText("Category name"), { target: { value: "Student Pass" } });
+  fireEvent.change(screen.getByLabelText("Maximum quantity"), { target: { value: "40" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Category" }));
+  expect(await screen.findByText("Student Pass")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  expect(await screen.findByText("Registration settings saved.")).toBeTruthy();
+
+  visit("/events/11/publish");
+  expect(await screen.findByText("Setup Readiness Checklist")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "Publish Event" })[0]);
+  expect(await screen.findByText("Event is now published and accessible publicly.")).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "Open Public Page" }).length).toBeGreaterThanOrEqual(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Close Registrations" }));
+  expect(
+    await screen.findByText("Registrations closed while keeping your public page visible."),
+  ).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/events/11/registration-close");
+});
+
+it("renders unauthenticated public event page with ticket categories and closed states", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/public/events/tech-summit-2026") {
+      return {
+        data: {
+          event: { ...sampleDashboard.upcoming_events[0], slug: "tech-summit-2026", status: "published" },
+          landing: {
+            template: sampleLanding.template,
+            heading: sampleLanding.heading,
+            subheading: sampleLanding.subheading,
+            description: sampleLanding.description,
+            highlights: sampleLanding.highlights,
+            banner: null,
+            theme_settings: sampleLanding.theme_settings,
+            sections: sampleLanding.sections,
+          },
+          registration_fields: defaultFormResponse.fields,
+          categories: [
+            { id: 1, event_id: 11, name: "Student Pass", capacity: 30, is_free: true, registered_count: 0, remaining: 30, available: true },
+            { id: 2, event_id: 11, name: "VIP Pass", capacity: 10, is_free: true, registered_count: 10, remaining: 0, available: false },
+          ],
+          availability: {
+            event_remaining: 100,
+            state: "open",
+            message: "Free registration is open.",
+            accepting_registrations: true,
+          },
+        },
+      };
+    }
+    if (path === "/public/events/unpublished-draft") {
+      const err = new Error("Not found");
+      err.response = { status: 404 };
+      throw err;
+    }
+    return { data: {} };
+  });
+
+  visit("/event/tech-summit-2026");
+  expect(await screen.findByText("Select a Free Ticket Category")).toBeTruthy();
+  expect(screen.getByText("30 remaining")).toBeTruthy();
+  expect(screen.getByText("Full")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /VIP Pass/ }).disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "Continue Free Registration" })).toBeTruthy();
+
+  visit("/event/unpublished-draft");
+  expect(await screen.findByText("Event unavailable")).toBeTruthy();
+});

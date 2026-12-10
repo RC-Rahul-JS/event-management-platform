@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 04** adds the dynamic registration form builder (`event_registration_forms` with JSON field definitions across all 9 field types, client/server validation, live preview, and automatic integration into `LandingPageRenderer`). Tickets, public publishing, and participant submission are still pending.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 05** adds free ticket categories, event-wide and per-category capacity tracking (`ticket_categories` + `events` registration settings), unique public event slugs, publishing readiness validation, and unauthenticated public landing pages (`/event/{slug}`). Participant submission and confirmation emails follow in Phase 06.
 
 ## Run on Windows
 
@@ -38,6 +38,7 @@ Get-Content -Raw backend/sql/001_organizations.sql | & "$env:ProgramFiles\MySQL\
 Get-Content -Raw backend/sql/002_events.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/003_event_landing_pages.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/004_event_registration_forms.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/005_tickets_and_publishing.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -191,3 +192,24 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 - **Participant contact field identification (for Phases 06 & 08):** Stable default IDs (`full_name`, `email`, `phone`) identify primary attendee contact fields first; if an organizer renames or recreates those fields, participant search and confirmation emails can fall back to the first `email`-type field, first `phone`-type field, and first `short_text` field matching name keywords (`name`, `full name`).
 - Preview validation runs purely client-side and never creates participant records; real ticket selection, public publishing, and participant submission arrive in Phases 05–06.
 - File upload fields, conditional logic, drag-and-drop reordering, and custom min/max rules are intentionally excluded from core Phase 04 scope.
+
+## Phase 05 walkthrough (Ticket Categories, Capacity & Public Publishing)
+
+### Database schema (`backend/sql/005_tickets_and_publishing.sql`)
+- `ticket_categories` has foreign key `event_id -> events(id) ON DELETE CASCADE`, storing `name`, `capacity`, `created_at`, and `updated_at`.
+- `events` adds `slug` (`UNIQUE`), `max_registrations`, `registration_start_at`, `registration_end_at`, and `registration_closed`.
+
+### Phase 05 API endpoints
+- **Tickets & settings (authenticated, owner-checked):** `GET /api/events/{id}/tickets`, `GET/PUT /api/events/{id}/registration-settings`, `POST /api/events/{id}/tickets`, `PUT /api/events/{id}/tickets/{category_id}`, `DELETE /api/events/{id}/tickets/{category_id}`.
+- **Publishing controls (authenticated, owner-checked):** `GET /api/events/{id}/publish-status`, `POST /api/events/{id}/publish`, `POST /api/events/{id}/unpublish`, `POST /api/events/{id}/registration-close`, `POST /api/events/{id}/registration-open`.
+- **Public event & media (unauthenticated, published-only):** `GET /api/public/events/{slug}`, `GET /api/public/events/{slug}/logo`, and `GET /api/public/events/{slug}/images/{filename}` (drafts and unreferenced files return `404`; private org logos remain authenticated).
+
+### Frontend routes & integration
+- `/events/:eventId/tickets` (`TicketsPage`, Step 4): manage event capacity, start/end registration schedule, and free ticket categories.
+- `/events/:eventId/publish` (`PublishPage`, Step 5): view real backend setup readiness, copy `/event/{slug}`, publish/unpublish, and close/reopen registrations independently.
+- `/event/:slug` (`PublicEventPage`): renders `LandingPageRenderer` with organizer theme/sections, free ticket category selection with remaining seat counts, and `DynamicRegistrationForm`.
+
+### Assumptions & known limitations
+- **Stable public URL slug:** A unique readable `slug` is generated on event creation (with numeric suffixes on duplicates) and intentionally stays unchanged if the event name is edited later so shared links do not break.
+- **Availability formula:** Category remaining seats are `min(category_capacity - category_registered, max_registrations - total_registered)` with `0` registrations counted until Phase 06 adds participant submissions. `compute_event_availability` and `validate_registration_eligibility` in `backend/app/tickets.py` prepare the exact check for transactional Phase 06 booking.
+- **Public submission status:** Visitors can validate fields and select free ticket categories on `/event/{slug}`, while actual participant database storage and confirmation emails arrive in Phase 06. Paid tickets, pricing, QR codes, and discounts are excluded.
