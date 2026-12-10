@@ -1,9 +1,15 @@
-from sqlalchemy import String
+from datetime import UTC, date, datetime, time
+
+from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Time, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
     pass
+
+
+def utc_now_naive() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class Organization(Base):
@@ -17,3 +23,42 @@ class Organization(Base):
     logo: Mapped[str] = mapped_column(String(64))
     description: Mapped[str] = mapped_column(String(2000))
     session_version: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class Event(Base):
+    __tablename__ = "events"
+    __table_args__ = (
+        Index("idx_events_org_date", "organization_id", "event_date", "start_time"),
+        Index("idx_events_org_status", "organization_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organization_id: Mapped[int] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(String(4000))
+    category: Mapped[str] = mapped_column(String(80))
+    event_date: Mapped[date] = mapped_column(Date)
+    start_time: Mapped[time] = mapped_column(Time)
+    end_time: Mapped[time] = mapped_column(Time)
+    event_type: Mapped[str] = mapped_column(String(16))
+    venue: Mapped[str | None] = mapped_column(String(255), default=None)
+    online_event_url: Mapped[str | None] = mapped_column(String(500), default=None)
+    organizer_name: Mapped[str] = mapped_column(String(120))
+    contact_email: Mapped[str] = mapped_column(String(254))
+    contact_phone: Mapped[str] = mapped_column(String(32))
+    banner: Mapped[str | None] = mapped_column(String(64), default=None)
+    logo: Mapped[str | None] = mapped_column(String(64), default=None)
+    status: Mapped[str] = mapped_column(
+        String(20), default="draft", server_default="draft"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+        server_default=func.now(),
+    )

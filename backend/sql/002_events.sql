@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS events (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  organization_id INT NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  description VARCHAR(4000) NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  event_date DATE NOT NULL,
+  start_time TIME NOT NULL,
+  end_time TIME NOT NULL,
+  event_type VARCHAR(16) NOT NULL,
+  venue VARCHAR(255) NULL,
+  online_event_url VARCHAR(500) NULL,
+  organizer_name VARCHAR(120) NOT NULL,
+  contact_email VARCHAR(254) NOT NULL,
+  contact_phone VARCHAR(32) NOT NULL,
+  banner VARCHAR(64) NULL,
+  logo VARCHAR(64) NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_events_organization
+    FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE,
+  INDEX idx_events_org_date (organization_id, event_date, start_time),
+  INDEX idx_events_org_status (organization_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
