@@ -9,7 +9,10 @@ import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
 import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
+import { PublicEventPage } from "./PublicEventPage";
+import { PublishPage } from "./PublishPages";
 import { RegistrationFormBuilder } from "./RegistrationFormPages";
+import { TicketsPage } from "./TicketPages";
 
 export function ServiceCard({ name, path, expected }) {
   const [message, setMessage] = useState("");
@@ -94,9 +97,12 @@ export function App() {
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
           <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
           <Route path="events/:eventId/registration-form" element={<RegistrationFormBuilder />} />
+          <Route path="events/:eventId/tickets" element={<TicketsPage />} />
+          <Route path="events/:eventId/publish" element={<PublishPage />} />
           <Route path="status" element={<Status />} />
         </Route>
           <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
+          <Route path="event/:slug" element={<PublicEventPage />} />
           <Route path="login" element={<AccountForm key="login" />} />
           <Route path="register" element={<AccountForm key="register" register />} />
           <Route

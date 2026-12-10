@@ -61,7 +61,11 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
                 ? `/events/${eventId}/landing-page`
                 : eventId && stepNumber === 3
                   ? `/events/${eventId}/registration-form`
-                  : null;
+                  : eventId && stepNumber === 4
+                    ? `/events/${eventId}/tickets`
+                    : eventId && stepNumber === 5
+                      ? `/events/${eventId}/publish`
+                      : null;
           const cardClass =
             "block rounded-lg border px-3 py-2.5 text-xs " +
             (active
@@ -440,6 +444,18 @@ export function EventsList() {
                     >
                       Form
                     </Link>
+                    <Link
+                      to={`/events/${ev.id}/tickets`}
+                      className="btn btn-secondary"
+                    >
+                      Tickets
+                    </Link>
+                    <Link
+                      to={`/events/${ev.id}/publish`}
+                      className="btn btn-secondary"
+                    >
+                      Publish
+                    </Link>
                     <Link to={`/events/${ev.id}/edit`} className="btn btn-secondary">
                       <Icon name="edit" size={15} />
                       Edit
@@ -543,6 +559,12 @@ export function EventDetails() {
             </Link>
             <Link to={`/events/${event.id}/registration-form`} className="btn btn-secondary">
               Registration form
+            </Link>
+            <Link to={`/events/${event.id}/tickets`} className="btn btn-secondary">
+              Tickets
+            </Link>
+            <Link to={`/events/${event.id}/publish`} className="btn btn-secondary">
+              Publish
             </Link>
             <Link to={`/events/${event.id}/edit`} className="btn btn-secondary">
               <Icon name="edit" size={15} />

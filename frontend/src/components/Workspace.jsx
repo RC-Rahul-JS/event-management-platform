@@ -17,6 +17,8 @@ function pageTitle(pathname) {
   if (pathname === "/events") return "My events";
   if (/^\/events\/\d+\/landing-page$/.test(pathname)) return "Landing page builder";
   if (/^\/events\/\d+\/registration-form$/.test(pathname)) return "Registration form";
+  if (/^\/events\/\d+\/tickets$/.test(pathname)) return "Tickets & capacity";
+  if (/^\/events\/\d+\/publish$/.test(pathname)) return "Publish event";
   if (/^\/events\/\d+\/preview$/.test(pathname)) return "Landing page preview";
   if (/^\/events\/\d+\/edit$/.test(pathname)) return "Edit event";
   if (/^\/events\/\d+$/.test(pathname)) return "Event details";
