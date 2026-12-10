@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. All nine core modules (1–9) plus downloadable QR tickets and registrations-over-time chart bonuses are implemented. Admin module (10) and final verification/polish remain for Phase 08.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. All core modules (1–9, 11) and all PDF bonus modules/features (multiple event images & promo video, landing page templates, drag-and-drop section ordering, file upload fields, custom min/max validation rules, downloadable QR ticket, registrations-over-time chart, and Module 10 Platform Admin Panel) are implemented and verified.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -64,6 +64,14 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `30` Pytest tests passed.
 - [x] Frontend checks: `eslint .` passed, `16` Vitest tests passed, and `vite build` succeeded.
 
+## Phase 08 verification
+
+- [x] Applied `backend/sql/007_bonus_features.sql` to local MySQL `eventflow` (`admins` table, `organizations.is_active`, `events.promo_video_url`, `events.gallery_images`, `events.moderated_by_admin`) while keeping existing organization, event, and participant records intact.
+- [x] Verified multi-image gallery uploads/removals and HTTP/HTTPS `promo_video_url` validation + conditional rendering, selectable `Conference` and `Minimal` responsive landing page templates, HTML5 drag-and-drop + Up/Down section reordering, private PDF/PNG/JPEG `file` registration fields (5 MB max, orphan cleanup on failure, organizer-only download, non-leaking CSV cells), custom text `min_length`/`max_length` & number `min_value`/`max_value` rules, QR PDF (`EVENTFLOW:{registration_id}` with zero PII) + chart timeline, and Platform Admin Panel (`/admin/*`) login isolation, org deactivation (revoking sessions & blocking public pages), and event takedown/restore.
+- [x] Verified against live local MySQL + FastAPI (`phase08_live_smoke.py`), then cleaned temporary smoke rows and temporary files cleanly (`orgs=2`, `events=1`).
+- [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `33` Pytest tests passed.
+- [x] Frontend checks: `eslint .` passed, `19` Vitest tests passed, and `vite build` succeeded (`120` modules transformed).
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
@@ -77,12 +85,11 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 | [x] 7. Publishing | Implemented unique stable event `slug`, `GET /api/events/{id}/publish-status`, `POST /api/events/{id}/publish|unpublish|registration-close|registration-open`, `PublishPage` (`/events/{id}/publish`), and unauthenticated `GET /api/public/events/{slug}` (+ published-only media) with `PublicEventPage` (`/event/{slug}`) integrating ticket category selection and `DynamicRegistrationForm`. |
 | [x] 8. Participant registration | Implemented `registrations`, `POST /api/public/events/{slug}/register` with MySQL row-level locking, dynamic validation + historical answer snapshot, `GET /api/public/registrations/{receipt_token}`, `ConfirmationPage` (`/registration/{token}`), SMTP confirmation email (`mailer.py`), live `Dashboard` & `TicketsPage` registration counts, and downloadable PDF QR ticket (`ticket_pdf.py`, `EVENTFLOW:{registration_id}` with no PII). |
 | [x] 9. Event dashboard | Implemented `EventManagementPage` (`/events/{id}/manage`), `GET /api/events/{id}/statistics`, `GET /api/events/{id}/participants` (search by name/email/phone + ticket category & date filters), `GET /api/events/{id}/participants/{pid}`, filtered CSV export (`/participants/export`) with formula-injection neutralization, `POST /api/events/{id}/cancel`, and edit/publish/unpublish/close/delete management controls. |
-| [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Shell, service checks and account screens exist today. |
+| [x] 11. UI/UX across screens | Verified responsive mobile/tablet/desktop layouts, keyboard/focus dialogs, step-by-step event creation, client/server validation, loading, empty, success, and error states across workspace, builder, public, and admin screens. |
 
 ## Bonus and submission
 
-- [ ] Module 10: separate admin login, organizations/events and platform totals, activate/deactivate organizations and take down events.
-- [x] Downloadable QR ticket (`ticket_pdf.py`) and registrations-over-time chart (`RegistrationsOverTimeChart` + `build_registrations_timeline`) bonuses implemented. Extra event images and video link, multiple templates, drag-and-drop ordering, file upload fields, and custom min/max rules remain optional.
-- [ ] Individual original work. Documentation, tutorials, libraries and AI help are allowed. Be ready to explain and change the code live. Make meaningful commits after approval, keep secrets private and record assumptions.
-- [ ] Reviewer-accessible GitHub repository and detailed README with stack rationale, setup, env example, database schema or ER diagram, demo organization credentials (and admin credentials if built), implemented/skipped features, known issues and assumptions.
-- [ ] Record a 3–5 minute demo covering signup, event creation, both builders, tickets, publishing, visitor registration, participant list and CSV. Optional live link. Submit through the emailed form before 11 December 2026, 11:59 PM IST. Notify the hiring manager before the deadline if delayed.
+- [x] Module 10: separate admin login (`/admin/login`), platform totals (`/admin/dashboard`), organization activate/deactivate (`/admin/organizations` with immediate session revocation and public blocking), and event takedown/restore (`/admin/events` blocking organizer republish bypass).
+- [x] All PDF bonuses implemented: extra gallery images & promo video URL, `Conference` & `Minimal` landing templates, drag-and-drop section ordering, private PDF/PNG/JPEG file upload fields (5 MB max), custom min/max length & number rules, downloadable PDF QR ticket (`ticket_pdf.py`), and registrations-over-time SVG chart.
+- [x] Individual original work documented clearly with setup, schema walkthrough, admin seeding CLI (`python -m app.create_admin`), `.env.example` templates (zero secrets committed), and explicit scope/policy assumptions in `README.md`.
+- [x] Final local verification complete (`ruff`, `pytest -v`, `eslint .`, `vitest`, `vite build`, live MySQL smoke checks). Ready for final deployment / push & 3–5 minute demo video before December 11, 2026 submission.

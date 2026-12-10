@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 07** completes the per-event management dashboard (`/events/{id}/manage`), participant search & filtering, historical detail viewer, formula-safe CSV export, event cancellation, and the registrations-over-time analytics chart bonus.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers build public event pages and dynamic registration forms, manage free ticket categories and capacities, publish events, handle participant signups with SMTP confirmation and downloadable QR PDF tickets, inspect per-event analytics and participant CSV exports, and operate a dedicated Platform Admin moderation panel. **Phase 08** completes all remaining PDF bonus features cleanly on top of the verified core platform.
 
 ## Run on Windows
 
@@ -40,6 +40,7 @@ Get-Content -Raw backend/sql/003_event_landing_pages.sql | & "$env:ProgramFiles\
 Get-Content -Raw backend/sql/004_event_registration_forms.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/005_tickets_and_publishing.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/006_registrations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/007_bonus_features.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -251,3 +252,34 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 ### Event deletion vs. cancellation policy & known limitations
 - **Cancel vs. Delete:** Cancelling an event (`POST /api/events/{id}/cancel`) removes public availability and prevents future registrations while preserving all participant records and CSV exports; deleting (`DELETE /api/events/{id}`) permanently removes the event, its uploaded media, and cascaded registration rows after confirmation.
 - **Scope exclusions:** Attendance check-in / QR scanning, bulk email campaigns, Excel/PDF participant reports, and payment processing are intentionally omitted.
+
+## Phase 08 walkthrough (Remaining PDF Bonus Features)
+
+### Database schema (`backend/sql/007_bonus_features.sql`)
+- Creates `admins` (`id`, `name`, `email` unique, `password_hash`, `session_version`, timestamps) for separate platform administrators.
+- Adds `organizations.is_active` (`TINYINT(1) DEFAULT 1`) to enable account activation/deactivation with immediate session revocation.
+- Adds `events.promo_video_url`, `events.gallery_images` (`JSON`), and `events.moderated_by_admin` (`TINYINT(1) DEFAULT 0`).
+- **Entity relationships:** `organizations (1) -> (*) events`, `events (1) -> (0..1) event_landing_pages`, `events (1) -> (0..1) event_registration_forms`, `events (1) -> (*) ticket_categories`, `(events, ticket_categories) -> (*) registrations`, plus standalone `admins`.
+
+### Implemented bonus features
+1. **Multiple event images & promotional video URL (Module 3):** Up to 6 additional PNG/JPEG images per event (`gallery_images` stored in MySQL JSON) and validated `http(s)` `promo_video_url` in `EventForm`/`EventDetails`. Rendered responsively inside `LandingPageRenderer` (`#lp-media`) using safe YouTube/Vimeo embeds or links—hidden when empty.
+2. **Multiple landing page templates (Module 4):** Selectable **Conference** (full-width dark banner + 2-column grid) and **Minimal** (clean light split hero + editorial single-column layout) templates with visual thumbnails in `LandingPageBuilder`, sharing all 7 section types, custom colors/fonts, `DynamicRegistrationForm`, and ticket selection.
+3. **Drag-and-drop section ordering (Module 4):** HTML5 drag-and-drop with `⋮⋮` drag handles and visual drop indicator alongside preserved Up/Down accessibility buttons in `LandingPageBuilder`.
+4. **File upload registration field (Module 5):** Supports `file` fields accepting PDF, PNG, and JPEG up to **5 MB** (`5 * 1024 * 1024` bytes), verified by extension, MIME type, size limit, and actual file header/Pillow image decoding. Submitted files live privately under `backend/uploads/registrations/`, failed/abandoned registrations unlink temp uploads cleanly, organizer-only download is served via `GET /api/events/{id}/participants/{pid}/files/{field_id}`, and CSV exports write `Uploaded: <filename>` without exposing private paths or URLs.
+5. **Custom validation rules (Module 5):** Optional `min_length` / `max_length` for `short_text` / `long_text` fields and optional `min_value` / `max_value` for `number` fields, rejecting `min > max` on save and enforcing rules in both preview (`DynamicRegistrationForm`) and backend registration validation.
+6. **Platform Admin Panel (Module 10):** Isolated admin authentication (`POST /api/admin/login`, `GET /api/admin/me`, `POST /api/admin/logout` using dedicated cookie `eventflow_admin_session` and `role="admin"` JWT claim—rejected by org APIs and vice versa) with protected routes `/admin/login`, `/admin/dashboard`, `/admin/organizations`, and `/admin/events`.
+   - **Organization deactivation policy:** Deactivating an organization marks `is_active = False`, bumps `session_version` to invalidate existing cookies immediately, blocks org APIs and new logins (`403`), hides the organization's public event pages (`404`), and blocks new public registrations while preserving existing records.
+   - **Event takedown policy:** Taking down an event (`POST /api/admin/events/{id}/takedown`) sets `status = 'taken_down'` and `moderated_by_admin = True`, removes public access (`404`), blocks new registrations, preserves participant records, and returns `403` if the organizer attempts to republish or reopen registration without an admin restore (`POST /api/admin/events/{id}/restore`).
+
+### Creating a Platform Administrator
+Public admin registration is intentionally disabled. Seed or update an admin account securely from `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.create_admin --email admin@example.com --name "Platform Admin"
+```
+
+Alternatively, optionally configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` in `backend/.env` (never commit real secrets to Git).
+
+### Features intentionally out of scope
+- Paid ticketing, promo codes, payment gateways, and refund flows (all EventFlow tickets are free as specified).
+- QR attendance check-in scanning, participant portal accounts, conditional form branching, and regex builders.
