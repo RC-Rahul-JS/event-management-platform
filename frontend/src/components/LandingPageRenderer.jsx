@@ -7,13 +7,13 @@ const FONT_MAP = {
 };
 
 const SECTION_META = {
-  about: { label: "Overview", icon: "building" },
-  schedule: { label: "Schedule", icon: "clock" },
-  speakers: { label: "Speakers & Guests", icon: "users" },
-  sponsors: { label: "Partners & Sponsors", icon: "building" },
-  venue: { label: "Venue & Access", icon: "mapPin" },
-  faq: { label: "FAQs", icon: "alert" },
-  contact: { label: "Contact", icon: "mail" },
+  about: { label: "Overview" },
+  schedule: { label: "Schedule" },
+  speakers: { label: "Speakers & Guests" },
+  sponsors: { label: "Partners & Sponsors" },
+  venue: { label: "Venue & Access" },
+  faq: { label: "FAQs" },
+  contact: { label: "Contact" },
 };
 
 function formatTime(value) {
@@ -27,20 +27,20 @@ export function mediaUrl(eventId, filename) {
 
 function SectionHeading({ label, title, primaryColor }) {
   return (
-    <div className="mb-4 flex items-center gap-3">
+    <div className="mb-2.5 flex items-center gap-2">
       <span
         aria-hidden="true"
-        className="h-6 w-1.5 rounded-full"
+        className="h-4 w-1 rounded-full"
         style={{ backgroundColor: primaryColor }}
       />
-      <div>
+      <div className="min-w-0">
         <p
-          className="text-[10px] font-bold uppercase tracking-[0.16em]"
+          className="text-[9px] font-bold uppercase tracking-[0.15em]"
           style={{ color: primaryColor }}
         >
           {label}
         </p>
-        <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+        <h2 className="truncate text-sm font-bold tracking-tight">{title}</h2>
       </div>
     </div>
   );
@@ -48,12 +48,12 @@ function SectionHeading({ label, title, primaryColor }) {
 
 function SectionBlock({ eventId, section, theme }) {
   const data = section.data || {};
-  const meta = SECTION_META[section.type] || { label: section.type, icon: "calendar" };
-  const isCompactHalf = section.type === "venue" || section.type === "contact";
+  const meta = SECTION_META[section.type] || { label: section.type };
+  const isWide = section.type === "schedule" || section.type === "speakers";
   const bandClass =
     theme.surface_style === "tinted"
-      ? "rounded-2xl bg-black/[0.04] p-5 sm:p-6"
-      : "rounded-2xl bg-white/80 p-5 shadow-sm ring-1 ring-black/5 sm:p-6";
+      ? "rounded-xl bg-black/[0.035] p-3.5"
+      : "rounded-xl bg-white/95 p-3.5 shadow-sm ring-1 ring-black/5";
 
   const scheduleItems = (data.items || []).filter((i) => i.time?.trim() || i.title?.trim());
   const speakerItems = (data.items || []).filter((i) => i.name?.trim());
@@ -61,7 +61,7 @@ function SectionBlock({ eventId, section, theme }) {
   const faqItems = (data.items || []).filter((i) => i.question?.trim() || i.answer?.trim());
 
   return (
-    <section className={`${bandClass} ${isCompactHalf ? "" : "md:col-span-2"}`}>
+    <section className={`${bandClass} ${isWide ? "md:col-span-2" : ""}`}>
       <SectionHeading
         label={meta.label}
         title={section.title}
@@ -69,7 +69,7 @@ function SectionBlock({ eventId, section, theme }) {
       />
 
       {section.content && (
-        <p className="whitespace-pre-line text-sm leading-7 opacity-90">
+        <p className="whitespace-pre-line text-xs leading-5 opacity-90">
           {section.content}
         </p>
       )}
@@ -78,38 +78,36 @@ function SectionBlock({ eventId, section, theme }) {
         <img
           src={mediaUrl(eventId, data.image)}
           alt={section.title}
-          className="mt-4 max-h-72 w-full rounded-xl object-cover shadow-sm"
+          className="mt-2.5 max-h-36 w-full rounded-lg object-cover"
         />
       )}
 
       {section.type === "schedule" && (
         <ol
-          className="mt-4 space-y-4 border-l-2 pl-5"
+          className="mt-2 grid gap-2 border-l-2 pl-3.5 sm:grid-cols-2"
           style={{ borderColor: theme.primary_color }}
         >
           {scheduleItems.length === 0 ? (
-            <li className="text-xs opacity-65">
-              Add session timings and titles in the editor to display your schedule.
+            <li className="text-xs opacity-65 sm:col-span-2">
+              Add session timings and titles in the editor.
             </li>
           ) : (
             scheduleItems.map((item) => (
-              <li key={item.id} className="relative">
+              <li
+                key={item.id}
+                className="rounded-lg bg-black/[0.025] px-2.5 py-2"
+              >
                 <span
-                  aria-hidden="true"
-                  className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-white"
-                  style={{ backgroundColor: theme.primary_color }}
-                />
-                <span
-                  className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white"
+                  className="inline-block rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
                   style={{ backgroundColor: theme.primary_color }}
                 >
                   {item.time || "TBA"}
                 </span>
-                <p className="mt-1 text-base font-semibold">
+                <p className="mt-1 text-xs font-semibold">
                   {item.title || "Untitled session"}
                 </p>
                 {item.description && (
-                  <p className="mt-0.5 text-sm leading-6 opacity-80">
+                  <p className="mt-0.5 text-[11px] leading-4 opacity-80">
                     {item.description}
                   </p>
                 )}
@@ -120,44 +118,44 @@ function SectionBlock({ eventId, section, theme }) {
       )}
 
       {section.type === "speakers" && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
           {speakerItems.length === 0 ? (
             <p className="text-xs opacity-65">
-              Enter speaker names and details in the editor to display guest cards.
+              Enter speaker names in the editor to display guest cards.
             </p>
           ) : (
             speakerItems.map((speaker) => (
               <article
                 key={speaker.id}
-                className="flex items-start gap-4 rounded-xl bg-white/90 p-4 shadow-sm ring-1 ring-black/5"
+                className="flex items-start gap-2.5 rounded-lg bg-black/[0.025] p-2.5"
               >
                 {speaker.photo ? (
                   <img
                     src={mediaUrl(eventId, speaker.photo)}
                     alt={speaker.name}
-                    className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-black/10"
+                    className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-black/10"
                   />
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-sm font-bold text-white"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold text-white"
                     style={{ backgroundColor: theme.primary_color }}
                   >
                     {speaker.name.slice(0, 2).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold">{speaker.name}</h3>
+                  <h3 className="text-xs font-bold">{speaker.name}</h3>
                   {speaker.designation && (
                     <p
-                      className="text-xs font-semibold"
+                      className="text-[11px] font-semibold"
                       style={{ color: theme.primary_color }}
                     >
                       {speaker.designation}
                     </p>
                   )}
                   {speaker.description && (
-                    <p className="mt-1.5 text-xs leading-5 opacity-80">
+                    <p className="mt-0.5 text-[11px] leading-4 opacity-80">
                       {speaker.description}
                     </p>
                   )}
@@ -169,7 +167,7 @@ function SectionBlock({ eventId, section, theme }) {
       )}
 
       {section.type === "sponsors" && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {sponsorItems.length === 0 ? (
             <p className="text-xs opacity-65">
               Enter sponsor names and optional logos in the editor.
@@ -178,16 +176,16 @@ function SectionBlock({ eventId, section, theme }) {
             sponsorItems.map((sponsor) => (
               <div
                 key={sponsor.id}
-                className="flex items-center gap-3 rounded-xl bg-white/90 px-4 py-3 shadow-sm ring-1 ring-black/5"
+                className="flex items-center gap-2 rounded-lg bg-black/[0.025] px-3 py-1.5"
               >
                 {sponsor.logo && (
                   <img
                     src={mediaUrl(eventId, sponsor.logo)}
                     alt={`${sponsor.name} logo`}
-                    className="h-9 w-9 shrink-0 rounded object-contain"
+                    className="h-6 w-6 shrink-0 rounded object-contain"
                   />
                 )}
-                <span className="text-sm font-bold">{sponsor.name}</span>
+                <span className="text-xs font-bold">{sponsor.name}</span>
               </div>
             ))
           )}
@@ -195,35 +193,37 @@ function SectionBlock({ eventId, section, theme }) {
       )}
 
       {section.type === "venue" && (
-        <div className="mt-2 space-y-3 text-sm">
+        <div className="space-y-1.5 text-xs">
           {data.venue_name && (
-            <div className="flex items-start gap-2.5">
-              <Icon name="mapPin" size={16} className="mt-1 shrink-0 opacity-70" />
-              <div>
-                <p className="font-semibold">{data.venue_name}</p>
-                {data.address && <p className="text-xs opacity-80">{data.address}</p>}
-              </div>
-            </div>
+            <p className="flex items-start gap-1.5 font-semibold">
+              <Icon name="mapPin" size={14} className="mt-0.5 shrink-0 opacity-70" />
+              <span>
+                {data.venue_name}
+                {data.address && data.address !== data.venue_name
+                  ? ` — ${data.address}`
+                  : ""}
+              </span>
+            </p>
           )}
           {!data.venue_name && data.address && (
             <p className="opacity-85">{data.address}</p>
           )}
           {data.location_details && (
-            <p className="whitespace-pre-line text-xs leading-5 opacity-80">
+            <p className="whitespace-pre-line text-[11px] leading-4 opacity-80">
               {data.location_details}
             </p>
           )}
           {data.online_details && (
-            <div className="flex items-start gap-2.5 pt-1">
-              <Icon name="globe" size={16} className="mt-0.5 shrink-0 opacity-70" />
-              <p className="break-words text-xs font-medium">{data.online_details}</p>
-            </div>
+            <p className="flex items-start gap-1.5 break-words text-[11px] font-medium">
+              <Icon name="globe" size={13} className="mt-0.5 shrink-0 opacity-70" />
+              <span>{data.online_details}</span>
+            </p>
           )}
         </div>
       )}
 
       {section.type === "faq" && (
-        <dl className="mt-4 space-y-3">
+        <dl className="mt-2 space-y-2">
           {faqItems.length === 0 ? (
             <div className="text-xs opacity-65">
               Enter questions and answers in the editor to display FAQs.
@@ -232,13 +232,13 @@ function SectionBlock({ eventId, section, theme }) {
             faqItems.map((faq, idx) => (
               <div
                 key={faq.id}
-                className="rounded-xl bg-white/85 p-4 ring-1 ring-black/5"
+                className="rounded-lg bg-black/[0.025] px-3 py-2"
               >
-                <dt className="text-sm font-bold">
+                <dt className="text-xs font-bold">
                   <span style={{ color: theme.primary_color }}>Q{idx + 1}. </span>
                   {faq.question}
                 </dt>
-                <dd className="mt-1.5 whitespace-pre-line text-xs leading-5 opacity-85">
+                <dd className="mt-0.5 whitespace-pre-line text-[11px] leading-4 opacity-85">
                   {faq.answer}
                 </dd>
               </div>
@@ -248,24 +248,24 @@ function SectionBlock({ eventId, section, theme }) {
       )}
 
       {section.type === "contact" && (
-        <div className="mt-2 space-y-2.5 text-sm">
+        <div className="space-y-1.5 text-xs">
           {data.organizer_name && (
             <p className="font-semibold">{data.organizer_name}</p>
           )}
           {data.contact_email && (
-            <p className="flex items-center gap-2 break-all text-xs">
-              <Icon name="mail" size={15} className="shrink-0 opacity-70" />
+            <p className="flex items-center gap-1.5 break-all text-[11px]">
+              <Icon name="mail" size={13} className="shrink-0 opacity-70" />
               <span>{data.contact_email}</span>
             </p>
           )}
           {data.contact_phone && (
-            <p className="flex items-center gap-2 text-xs">
-              <Icon name="phone" size={15} className="shrink-0 opacity-70" />
+            <p className="flex items-center gap-1.5 text-[11px]">
+              <Icon name="phone" size={13} className="shrink-0 opacity-70" />
               <span>{data.contact_phone}</span>
             </p>
           )}
           {data.additional_info && (
-            <p className="whitespace-pre-line pt-1 text-xs leading-5 opacity-80">
+            <p className="whitespace-pre-line text-[11px] leading-4 opacity-80">
               {data.additional_info}
             </p>
           )}
@@ -289,14 +289,23 @@ export function LandingPageRenderer({ event, landing }) {
 
   return (
     <article
-      className="overflow-hidden rounded-2xl shadow-md ring-1 ring-black/10"
+      className="relative isolate overflow-hidden rounded-2xl shadow-md ring-1 ring-black/10"
       style={{
         backgroundColor: theme.background_color,
         color: theme.text_color,
         fontFamily,
       }}
     >
-      {/* Dramatic Event Banner Hero */}
+      {/* Subtle banner backdrop wash behind the whole preview */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-64 opacity-25"
+        style={{
+          background: `linear-gradient(180deg, ${theme.primary_color} 0%, transparent 100%)`,
+        }}
+      />
+
+      {/* Compact Event Hero Banner */}
       <header
         className="relative isolate overflow-hidden text-white"
         style={{
@@ -315,7 +324,7 @@ export function LandingPageRenderer({ event, landing }) {
               className="absolute inset-0 -z-10"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(15,23,42,0.58) 0%, rgba(15,23,42,0.86) 100%)",
+                  "linear-gradient(180deg, rgba(15,23,42,0.52) 0%, rgba(15,23,42,0.88) 100%)",
               }}
             />
           </>
@@ -324,47 +333,47 @@ export function LandingPageRenderer({ event, landing }) {
         <div
           className={
             isModern && bannerSrc
-              ? "grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[1.15fr_0.85fr]"
-              : "p-6 sm:p-9"
+              ? "grid items-center gap-4 px-5 pb-10 pt-5 sm:px-6 md:grid-cols-[1.2fr_0.8fr]"
+              : "px-5 pb-10 pt-5 sm:px-6"
           }
         >
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
               {event?.category && (
-                <span className="rounded-full bg-white/20 px-3 py-1 backdrop-blur-sm">
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 backdrop-blur-sm">
                   {event.category}
                 </span>
               )}
               {event?.event_type && (
-                <span className="rounded-full border border-white/30 px-3 py-1 capitalize">
+                <span className="rounded-full border border-white/30 px-2.5 py-0.5 capitalize">
                   {event.event_type}
                 </span>
               )}
             </div>
 
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
               {landing.heading}
             </h1>
             {landing.subheading && (
-              <p className="mt-2 max-w-2xl text-base text-white/90">
+              <p className="mt-1 max-w-2xl text-sm text-white/90">
                 {landing.subheading}
               </p>
             )}
 
             {event && (
-              <div className="mt-5 flex flex-wrap gap-3 text-xs font-medium text-white/95">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5">
-                  <Icon name="calendar" size={14} />
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-white/95">
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-1">
+                  <Icon name="calendar" size={12} />
                   {event.event_date}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5">
-                  <Icon name="clock" size={14} />
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-1">
+                  <Icon name="clock" size={12} />
                   {formatTime(event.start_time)}–{formatTime(event.end_time)}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5">
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2.5 py-1">
                   <Icon
                     name={event.event_type === "online" ? "globe" : "mapPin"}
-                    size={14}
+                    size={12}
                   />
                   {event.event_type === "online"
                     ? "Online Event"
@@ -378,68 +387,69 @@ export function LandingPageRenderer({ event, landing }) {
             <img
               src={bannerSrc}
               alt={landing.heading || event?.name || "Event banner"}
-              className="h-52 w-full rounded-xl border border-white/20 object-cover shadow-lg"
+              className="h-36 w-full rounded-xl border border-white/20 object-cover shadow-lg"
             />
           )}
         </div>
       </header>
 
-      {/* Event Intro & Highlights Band */}
-      <div className="border-b border-black/10 bg-white/60 px-6 py-5 sm:px-8">
-        <p className="whitespace-pre-line text-sm leading-7 opacity-90">
-          {landing.description}
-        </p>
-        {(landing.highlights || []).length > 0 && (
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {landing.highlights.map((item, index) => (
-              <li
-                key={`${index}-${item}`}
-                className="rounded-full px-3 py-1 text-xs font-semibold text-white"
-                style={{ backgroundColor: theme.primary_color }}
-              >
-                {item}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* Overlapping Floating Body Sheet */}
+      <div className="relative z-10 mx-3 -mt-6 mb-4 space-y-3 rounded-xl bg-white/85 p-3.5 shadow-md ring-1 ring-black/5 backdrop-blur-sm sm:mx-4 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3">
+          <p className="whitespace-pre-line text-xs leading-5 opacity-90">
+            {landing.description}
+          </p>
+          {(landing.highlights || []).length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {landing.highlights.map((item, index) => (
+                <li
+                  key={`${index}-${item}`}
+                  className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                  style={{ backgroundColor: theme.primary_color }}
+                >
+                  {item}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-      {/* Organized Editorial Sections */}
-      <div className="grid gap-5 p-6 sm:p-8 md:grid-cols-2">
-        {(landing.sections || []).map((section) => (
-          <SectionBlock
-            key={section.id}
-            eventId={event?.id}
-            section={section}
-            theme={theme}
-          />
-        ))}
+        <div className="grid gap-3 md:grid-cols-2">
+          {(landing.sections || []).map((section) => (
+            <SectionBlock
+              key={section.id}
+              eventId={event?.id}
+              section={section}
+              theme={theme}
+            />
+          ))}
 
-        {/* Phase 04/05 Registration Banner Integration Point */}
-        <section
-          aria-label="Registration preview"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl p-6 text-white shadow-sm md:col-span-2"
-          style={{
-            background: `linear-gradient(135deg, ${theme.primary_color} 0%, #0F172A 100%)`,
-          }}
-        >
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/80">
-              Tickets &amp; Registration
-            </p>
-            <h2 className="mt-1 text-xl font-bold">Reserve Your Spot</h2>
-            <p className="mt-1 text-xs text-white/85">
-              Registration fields and free ticket categories will appear here once configured in upcoming phases.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled
-            className="rounded-lg bg-white px-4 py-2.5 text-xs font-bold text-slate-900 opacity-85"
+          {/* Phase 04/05 Registration Banner Integration Point */}
+          <section
+            aria-label="Registration preview"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-white shadow-sm md:col-span-2"
+            style={{
+              background: `linear-gradient(135deg, ${theme.primary_color} 0%, #0F172A 100%)`,
+            }}
           >
-            Registration opens in Phase 05
-          </button>
-        </section>
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/80">
+                Tickets &amp; Registration
+              </p>
+              <h2 className="text-sm font-bold">Reserve Your Spot</h2>
+              <p className="text-[11px] text-white/85">
+                Registration fields and free tickets open in upcoming phases.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled
+              className="rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-slate-900 opacity-90"
+            >
+              Registration opens in Phase 05
+            </button>
+          </section>
+        </div>
       </div>
     </article>
   );
