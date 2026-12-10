@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Module 1 is implemented. Module 2 has not started.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Modules 1, 2, and 3 are implemented. Module 4 has not started.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -22,13 +22,20 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Chrome verified mobile-width signup, login, reload, logo rendering, logout and protected redirect against real MySQL. Test records were cleaned up.
 - [x] Final backend checks: 10 Pytest tests passed, Ruff passed and pip check found no broken requirements. One Starlette test-client deprecation warning remains. Frontend checks: 5 Vitest tests passed, ESLint passed and Vite production build succeeded.
 
+## Phase 02 verification
+
+- [x] Applied `backend/sql/002_events.sql` to local MySQL `eventflow` and verified all 19 columns (`events` table with `organization_id` FK and indexes) alongside untouched existing `organizations` records.
+- [x] Verified event creation (`status = draft`), editing, deletion, banner/logo upload & serving, schedule/URL/phone/image validation, search/status filtering, dashboard counts (excluding drafts from `active_events`), and cross-organization `404` isolation against both SQLite unit tests and an isolated MySQL integration smoke run (temporary smoke records cleaned up).
+- [x] Backend checks: `ruff check app tests` and `ruff format --check app tests` passed; `14` Pytest tests passed (1 Starlette `httpx`/`httpx2` deprecation warning).
+- [x] Frontend checks: `eslint .` passed, `7` Vitest tests passed, and `vite build` succeeded (110 modules transformed).
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
 |---|---|
 | [x] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Login, logout, private dashboard and server-side ownership checks are verified for profiles/logos. Extend isolation tests to events, participants and exports when those modules exist. |
-| [ ] 2. Organization dashboard | Compare total events, active events, registrations, upcoming/past lists and recent signups against known records. Verify quick event creation. |
-| [ ] 3. Event creation | Save and reload name, description, category, date, start/end time, venue, online/offline mode, organizer, contact, banner and logo. Validate invalid input. |
+| [x] 2. Organization dashboard | Real backend summary (`GET /api/dashboard`) computes `total_events`, `active_events` (published upcoming only), chronological `upcoming_events` and `past_events`, `total_registrations: 0`, and `recent_registrations: []`, with quick **Create event** actions. Registration counts will populate once Module 8 ships. |
+| [x] 3. Event creation | Implemented `POST/GET/PUT/DELETE /api/events` and `/events`, `/events/new`, `/events/{id}`, `/events/{id}/edit` covering `name`, `description`, `category`, `event_date`, `start_time`, `end_time`, `event_type` (`online`/`offline`), `venue`, `online_event_url`, `organizer_name`, `contact_email`, `contact_phone`, optional `banner` and `logo` uploads, and full client/server validation. |
 | [ ] 4. Landing page builder • highest priority | Build without code from at least one template. Edit headings, descriptions and highlights, upload banner/images, add/remove/reorder About, Schedule, Speakers/Guests, Sponsors, Venue, FAQ and Contact with up/down buttons. Change colors and fonts. Compare preview to published output. |
 | [ ] 5. Dynamic form builder • high priority | Add/remove required or optional fields for personal, contact, college/course/year and employment details. Test short/long text, email, phone, number, dropdown, radio, checkbox and date. Set custom options, validate required/email/phone, render the form on the public page and verify historical answers survive edits. |
 | [ ] 6. Tickets and capacity | Create multiple free categories, per-category quantities, event limit and start/end dates. Verify remaining seats and automatic closure. Race concurrent requests for the final seat and test the event-wide limit across categories. |

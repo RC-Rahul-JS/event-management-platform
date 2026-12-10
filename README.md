@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 01** implements organization accounts and a private profile dashboard. Event creation, analytics and participant workflows are still pending.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 02** adds the organization dashboard and event creation/management (`events` CRUD, media uploads, and real dashboard counts). Landing page builder, dynamic forms, ticketing, publishing, and participant registration are still pending.
 
 ## Run on Windows
 
@@ -35,6 +35,7 @@ After exiting the MySQL prompt, apply the repeatable schema from the repository 
 
 ```powershell
 Get-Content -Raw backend/sql/001_organizations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/002_events.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -117,3 +118,28 @@ Login sets an eight-hour, HttpOnly, SameSite=Strict JWT cookie scoped to /api. R
 Browser writes require the X-EventFlow-Request header with value 1. Axios adds it automatically. Cross-origin pages cannot submit this header without a successful preflight. The API has no cross-origin allowance. Preserve same-origin routing and do not enable permissive credentialed CORS. For a public deployment also set ingress request size limits and sign-in throttling, provision HTTPS and back up the uploads directory together with MySQL.
 
 Verification on 10 December 2026 included a Chrome session at 390px width against Vite, FastAPI and the normal MySQL instance. Registration, login, refresh persistence, logo loading, logout and subsequent redirect passed. The generated test organization and logo were removed. Isolated API tests use temporary SQLite databases and generated credentials.
+
+## Phase 02 walkthrough (Organization Dashboard & Event CRUD)
+
+### Database schema (`backend/sql/002_events.sql`)
+- `events` references `organizations(id)` via `organization_id` (`ON DELETE CASCADE`) with composite indexes `(organization_id, event_date, start_time)` and `(organization_id, status)`.
+- Columns: `id`, `organization_id`, `name`, `description`, `category`, `event_date`, `start_time`, `end_time`, `event_type` (`online` or `offline`), `venue`, `online_event_url`, `organizer_name`, `contact_email`, `contact_phone`, `banner`, `logo`, `status` (defaults to `draft`), `created_at`, `updated_at`.
+- Uploaded event banners and logos are converted to PNG under `backend/uploads/events` and served only via owner-checked API routes.
+
+### Phase 02 API endpoints
+- `GET /api/dashboard`: returns real organization totals (`total_events`, `active_events` counting only upcoming `published` events, `upcoming_count`, `past_count`, `total_registrations: 0`), chronological `upcoming_events` and `past_events`, and `recent_registrations: []`.
+- `GET /api/events`: lists authenticated organization events with optional `?search=`, `?status=`, and `?scope=all|upcoming|past` filters.
+- `POST /api/events`: creates a draft event (`multipart/form-data`), validating schedule (`end_time > start_time`), mode (`venue` required for offline; valid `http://`/`https://` `online_event_url` required for online), contact phone/email, and optional PNG/JPEG banner and logo.
+- `GET /api/events/{id}`, `PUT /api/events/{id}`, `DELETE /api/events/{id}`: owner-scoped event detail, update (including replacing/removing media), and deletion (cross-organization access returns `404`).
+- `GET /api/events/{id}/banner` and `GET /api/events/{id}/logo`: owner-scoped private media endpoints.
+
+### Manual testing instructions
+1. Sign in at `/login` and open `/dashboard` to verify real stat cards (`Total events`, `Active events`, `Total registrations`, `Past events`), upcoming/past lists, and the **Create event** quick action.
+2. Open `/events/new`, fill **Basic Information**, **Date and Time**, **Location**, **Organizer Information**, and optional **Media** (banner/logo previews), and click **Save as Draft**.
+3. On `/events`, test search, status filtering, **View** (`/events/{id}`), **Edit** (`/events/{id}/edit`), and **Delete** (confirmation modal).
+4. Verify in MySQL Workbench (`SELECT id, organization_id, name, event_type, status FROM eventflow.events;`) that records persist under your organization and draft events do not inflate `active_events`.
+
+### Assumptions & known limitations
+- Draft events are intentionally excluded from `active_events`; publishing transitions arrive in Phase 05.
+- Registration totals remain `0` and `recent_registrations` stays empty until participant registration is implemented.
+- The 5-step event setup indicator (`Event Details` through `Publish`) marks steps 2–5 as upcoming placeholders. Optional bonus multi-image gallery and promotional video URL are deferred until core builders are complete.
