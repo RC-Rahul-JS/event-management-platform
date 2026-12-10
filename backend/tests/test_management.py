@@ -242,14 +242,19 @@ def test_statistics_timeline_search_filters_details_csv_and_cancel(workspace):
     )
     assert r2.status_code == 201
 
-    # Move r1's created_at back 2 days to verify timeline includes zero-registration day
-    two_days_ago = datetime.now() - timedelta(days=2)
+    # Move r1's created_at back 2 days relative to r2 so timeline always includes 1 zero-registration day
     with Session(engine) as db:
         reg1 = db.scalar(
             select(Registration).where(
                 Registration.registration_id == r1.json()["registration_id"]
             )
         )
+        reg2 = db.scalar(
+            select(Registration).where(
+                Registration.registration_id == r2.json()["registration_id"]
+            )
+        )
+        two_days_ago = reg2.created_at - timedelta(days=2)
         reg1.created_at = two_days_ago
         db.commit()
 

@@ -858,3 +858,200 @@ it("renders event management statistics, chart, participant search/details, CSV 
   ).toBeTruthy();
   expect(post).toHaveBeenCalledWith("/events/11/cancel");
 });
+
+it("selects Minimal landing page template and reorders sections with drag-and-drop", async () => {
+  sessionStorage.clear();
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/landing-page") return { data: sampleLanding };
+    return { data: {} };
+  });
+  const put = vi.spyOn(api, "put").mockImplementation(async (_, payload) => ({
+    data: { ...sampleLanding, ...payload, saved: true },
+  }));
+
+  const { container } = visit("/events/11/landing-page");
+  expect(await screen.findByDisplayValue("Spring Showcase")).toBeTruthy();
+
+  const tplSelect = container.querySelector("#lp-template");
+  if (tplSelect) {
+    fireEvent.change(tplSelect, { target: { value: "minimal" } });
+  } else {
+    fireEvent.click(screen.getByRole("button", { name: /Minimal/ }));
+  }
+
+  fireEvent.click(screen.getByRole("button", { name: /^2\. Sections/ }));
+  const draggables = container.querySelectorAll('[draggable="true"]');
+  expect(draggables.length).toBeGreaterThanOrEqual(2);
+  fireEvent.dragStart(draggables[0], {
+    dataTransfer: { effectAllowed: "move", setData: () => {} },
+  });
+  fireEvent.dragOver(draggables[1], { preventDefault: () => {} });
+  fireEvent.drop(draggables[1]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  expect(await screen.findByText("Landing page changes saved.")).toBeTruthy();
+  const payload = put.mock.lastCall[1];
+  expect(payload.template).toBe("minimal");
+  expect(payload.sections[0].type).toBe("contact");
+  expect(payload.sections[1].type).toBe("about");
+});
+
+it("configures file upload field and custom validation rules in RegistrationFormBuilder", async () => {
+  sessionStorage.clear();
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/registration-form") return { data: defaultFormResponse };
+    return { data: {} };
+  });
+  const put = vi.spyOn(api, "put").mockImplementation(async (_, payload) => ({
+    data: { ...defaultFormResponse, saved: true, fields: payload.fields },
+  }));
+
+  visit("/events/11/registration-form");
+  expect(await screen.findByText("Form Fields")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Min length (optional)"), {
+    target: { value: "5" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Add Field" }));
+  fireEvent.change(screen.getByLabelText("Field label"), {
+    target: { value: "ID Proof" },
+  });
+  fireEvent.change(screen.getByLabelText("Field type"), {
+    target: { value: "file" },
+  });
+
+  fireEvent.change(screen.getByLabelText(/Full Name/, { selector: "input" }), {
+    target: { value: "Al" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Validate Preview" }));
+  expect(
+    await screen.findByText("Full Name must be at least 5 characters."),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Save Form" }));
+  expect(await screen.findByText("Registration form saved.")).toBeTruthy();
+  const savedFields = put.mock.lastCall[1].fields;
+  expect(savedFields[0].min_length).toBe(5);
+  expect(savedFields.some((f) => f.type === "file" && f.label === "ID Proof")).toBe(true);
+});
+
+it("renders admin login, dashboard, organization deactivation, and event takedown", async () => {
+  let orgActive = true;
+  let eventMod = false;
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/admin/me") {
+      return { data: { id: 1, name: "Platform Admin", email: "admin@example.com" } };
+    }
+    if (path === "/admin/dashboard") {
+      return {
+        data: {
+          total_organizations: 2,
+          active_organizations: 1,
+          total_events: 4,
+          published_events: 2,
+          taken_down_events: 0,
+          total_registrations: 12,
+        },
+      };
+    }
+    if (path === "/admin/organizations") {
+      return {
+        data: [
+          {
+            id: 5,
+            name: "Drama club",
+            email: "club@example.com",
+            phone: "+91 98765 43210",
+            is_active: orgActive,
+            events_count: 2,
+          },
+        ],
+      };
+    }
+    if (path === "/admin/events") {
+      return {
+        data: [
+          {
+            id: 11,
+            name: "Spring Showcase",
+            slug: "spring-showcase",
+            organization_id: 5,
+            organization_name: "Drama club",
+            organization_active: true,
+            category: "Cultural",
+            event_date: "2026-12-20",
+            status: eventMod ? "taken_down" : "published",
+            moderated_by_admin: eventMod,
+            registrations_count: 4,
+          },
+        ],
+      };
+    }
+    return { data: {} };
+  });
+  const post = vi.spyOn(api, "post").mockImplementation(async (path) => {
+    if (path === "/admin/login") {
+      return { data: { id: 1, name: "Platform Admin", email: "admin@example.com" } };
+    }
+    if (path === "/admin/organizations/5/deactivate") {
+      orgActive = false;
+      return {
+        data: {
+          id: 5,
+          name: "Drama club",
+          email: "club@example.com",
+          phone: "+91 98765 43210",
+          is_active: false,
+          events_count: 2,
+        },
+      };
+    }
+    if (path === "/admin/events/11/takedown") {
+      eventMod = true;
+      return {
+        data: {
+          id: 11,
+          name: "Spring Showcase",
+          slug: "spring-showcase",
+          organization_id: 5,
+          organization_name: "Drama club",
+          organization_active: true,
+          category: "Cultural",
+          event_date: "2026-12-20",
+          status: "taken_down",
+          moderated_by_admin: true,
+          registrations_count: 4,
+        },
+      };
+    }
+    return { data: {} };
+  });
+
+  visit("/admin/login");
+  fireEvent.change(screen.getByLabelText(/Administrator email/i), {
+    target: { value: "admin@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "AdminPass123!" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in to Admin" }));
+  expect(await screen.findByText("Platform Administration")).toBeTruthy();
+  expect(screen.getByText("12")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("link", { name: "Manage Organizations" }));
+  expect(await screen.findByText("Organization Management")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm deactivate" }));
+  expect(await screen.findByText("Deactivated")).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/admin/organizations/5/deactivate");
+
+  fireEvent.click(screen.getByRole("link", { name: "Events" }));
+  expect(await screen.findByText("Platform Event Moderation")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Take Down" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm take down" }));
+  expect(await screen.findByText(/Taken down/)).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/admin/events/11/takedown");
+});
