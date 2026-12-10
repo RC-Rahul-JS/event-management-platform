@@ -9,13 +9,13 @@ import { WorkflowSteps } from "./EventPages";
 import { api } from "./lib/api";
 
 const SECTION_CATALOG = [
-  ["about", "About the Event"],
-  ["schedule", "Event Schedule"],
-  ["speakers", "Speakers / Guests"],
-  ["sponsors", "Sponsors"],
-  ["venue", "Venue Details"],
-  ["faq", "FAQs"],
-  ["contact", "Contact Information"],
+  ["about", "About the Event", "Optional intro image and overview"],
+  ["schedule", "Event Schedule", "Timeline of sessions and timings"],
+  ["speakers", "Speakers / Guests", "Speaker cards, roles, and photos"],
+  ["sponsors", "Sponsors", "Partner names and sponsor logos"],
+  ["venue", "Venue Details", "Address, directions, and online info"],
+  ["faq", "FAQs", "Frequently asked questions"],
+  ["contact", "Contact Information", "Organizer email, phone, and notes"],
 ];
 
 const THEME_PRESETS = [
@@ -488,7 +488,6 @@ export function LandingPageBuilder() {
   const [tab, setTab] = useState("content");
   const [mobilePane, setMobilePane] = useState("editor");
   const [newHighlight, setNewHighlight] = useState("");
-  const [addType, setAddType] = useState("schedule");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingKey, setUploadingKey] = useState("");
@@ -843,48 +842,66 @@ export function LandingPageBuilder() {
                     )}
                   </div>
                 </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-teal-50/70 p-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      Add Schedule, Speakers / Guests, Sponsors &amp; FAQs
+                    </p>
+                    <p className="text-xs text-muted">
+                      Open the Sections tab to add, edit, or reorder all 7 landing page sections.
+                    </p>
+                  </div>
+                  <Button variant="primary" onClick={() => setTab("sections")}>
+                    Manage Sections ({landing.sections.length})
+                  </Button>
+                </div>
               </div>
             )}
 
             {tab === "sections" && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-canvas p-3">
-                  <div className="min-w-0 flex-1">
-                    <label htmlFor="add-section-type" className="mb-1 block text-xs font-semibold text-muted">
-                      Add section type
-                    </label>
-                    <select
-                      id="add-section-type"
-                      className="control"
-                      value={addType}
-                      onChange={(e) => setAddType(e.target.value)}
-                    >
-                      {SECTION_CATALOG.map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+              <div className="space-y-5">
+                <div className="rounded-xl border border-border bg-canvas p-4">
+                  <p className="text-sm font-semibold text-ink">
+                    Add a section (all 7 assignment sections)
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Click any section below to add it to your page and preview it immediately.
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {SECTION_CATALOG.map(([value, label, desc]) => {
+                      const count = landing.sections.filter((s) => s.type === value).length;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => {
+                            const created = createEmptySection(value, event);
+                            patchLanding({
+                              sections: [...landing.sections, created],
+                            });
+                            setNotice(`Added "${label}" section below.`);
+                          }}
+                          className="flex items-start justify-between gap-2 rounded-lg border border-border bg-white p-3 text-left transition-colors hover:border-primary hover:bg-teal-50/40"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-ink">+ {label}</p>
+                            <p className="mt-0.5 text-xs text-muted">{desc}</p>
+                          </div>
+                          {count > 0 && (
+                            <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                              {count} added
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <Button
-                    variant="primary"
-                    onClick={() =>
-                      patchLanding({
-                        sections: [
-                          ...landing.sections,
-                          createEmptySection(addType, event),
-                        ],
-                      })
-                    }
-                  >
-                    <Icon name="plus" size={15} />
-                    Add section
-                  </Button>
                 </div>
 
                 {landing.sections.length === 0 ? (
                   <p className="py-6 text-center text-sm text-muted">
-                    No sections configured. Choose a section type above to add one.
+                    No sections configured. Click any section card above to add one.
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -894,9 +911,14 @@ export function LandingPageBuilder() {
                         className="space-y-3 rounded-xl border border-border p-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                          <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
-                            {section.type}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-muted">
+                              #{idx + 1}
+                            </span>
+                            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
+                              {section.type}
+                            </span>
+                          </div>
                           <div className="flex flex-wrap gap-1.5">
                             <Button
                               disabled={idx === 0}

@@ -291,11 +291,8 @@ it("edits landing content, adds and reorders sections, customizes appearance, an
   });
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: /Sections/ }));
-  fireEvent.change(screen.getByLabelText("Add section type"), {
-    target: { value: "faq" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Sections/ }));
+  fireEvent.click(screen.getByRole("button", { name: /\+ FAQs/ }));
   fireEvent.click(screen.getByRole("button", { name: "Move FAQs up" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
