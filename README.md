@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 00** supplies the workspace shell and service checks. There are no accounts, domain tables or event workflows yet.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 01** implements organization accounts and a private profile dashboard. Event creation, analytics and participant workflows are still pending.
 
 ## Run on Windows
 
@@ -22,13 +22,19 @@ Open the SQL client. Adjust the installation directory for MySQL 8.4 or a custom
 & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
 ```
 
-At the **mysql>** prompt, run the following once for a new setup. Replace the password placeholder with a unique local password first. A long random alphanumeric password is easy to paste into both SQL and the env file. For an existing account, reuse its actual credentials. Phase 00 needs no table creation privileges.
+At the **mysql>** prompt, run the following once for a new setup. Replace the password placeholder with a unique local password first. A long random alphanumeric password is easy to paste into both SQL and the env file. For an existing account, reuse its actual credentials. The runtime account needs only the listed data privileges. Apply the schema once using an account with CREATE on this database.
 
 ```sql
 CREATE DATABASE eventflow CHARACTER SET utf8mb4;
 CREATE USER 'eventflow'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_YOUR_OWN_RANDOM_PASSWORD';
 GRANT SELECT, INSERT, UPDATE, DELETE ON eventflow.* TO 'eventflow'@'127.0.0.1';
 EXIT;
+```
+
+After exiting the MySQL prompt, apply the repeatable schema from the repository root. The command prompts for the schema administrator's password. Skip account creation on an existing setup. The SQL creates the organizations table when absent and never drops data. Re-running it does not migrate a divergent existing table.
+
+```powershell
+Get-Content -Raw backend/sql/001_organizations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -46,8 +52,12 @@ Set DB_PASSWORD to the application's actual password. The other defaults are DB_
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# Initialize a private signing key only when no key has been set.
+.\.venv\Scripts\python.exe -c "import secrets; from dotenv import dotenv_values,set_key; dotenv_values('.env').get('JWT_SECRET') or set_key('.env','JWT_SECRET',secrets.token_urlsafe(48))"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+For local HTTP set COOKIE_SECURE=false in backend/.env. Use HTTPS and COOKIE_SECURE=true in production. JWT_SECRET must be a private random value of at least 32 characters. Restart the backend after setting its environment. Changing the signing key invalidates existing sessions.
 
 Calling the venv interpreter directly avoids changing PowerShell execution policy. If the Python launcher is unavailable, use `python -m venv .venv` with Python 3.13 on PATH.
 
@@ -69,7 +79,7 @@ Open http://localhost:5173/status. The two checks call the real API. To check th
 - Vite forwards /api to FastAPI at http://127.0.0.1:8000. The optional frontend/.env setting API_PROXY_TARGET changes this destination. In production, route /api/* on the same HTTPS origin to FastAPI and serve the frontend build with an index.html fallback for UI routes.
 - FastAPI groups related routes in one application. Pydantic reads database settings. SQLAlchemy builds a connection URL from individual fields and reuses a PyMySQL connection pool. Readiness executes SELECT 1. Clients receive structured error messages without credentials.
 - MySQL fits events, ticket categories and participants because these records have clear relationships. Future builders will store ordered sections and field definitions in native MySQL JSON columns. Save answer labels and values with each submission so form edits preserve historical meaning.
-- Planned relationships are Organization → Events, Event → Ticket categories and Registrations, and Ticket category → Registrations. No migration tool is needed for the empty Phase 00 schema. Include repeatable SQL with the first schema change. Keep local development images under backend/uploads when upload features arrive.
+- Planned relationships are Organization → Events, Event → Ticket categories and Registrations, and Ticket category → Registrations. The current organizations table is defined in backend/sql/001_organizations.sql. Generated logo files live under backend/uploads/logos and are accessible only through the owner-checked API.
 - Future registration will lock the event row and then the category row using SELECT ... FOR UPDATE inside one InnoDB transaction. Recheck both capacities and the registration window, insert the registration, update counts, then commit. Confirm the outcome before sending SMTP mail.
 
 ## Local checks
@@ -85,10 +95,25 @@ npm.cmd test
 npm.cmd run build
 ```
 
-The readiness unit tests simulate success and failure. A real MySQL check is recorded separately in docs/REQUIREMENTS.md. No demo credentials exist until organization accounts are implemented. Database and media backups, production hosting and the final demo are outside Phase 00.
+The readiness unit tests simulate success and failure. A real MySQL check is recorded separately in docs/REQUIREMENTS.md. Create a local account through the registration screen for manual testing. No reusable login or demo password is shipped. Database and media backups, production hosting and the final demo are outside Phase 00.
 
 ## Local verification on 10 December 2026
 
 Vite served the workspace at /status (HTTP 200), and FastAPI returned HTTP 200 at /api/health through the Vite proxy. Both linters, three frontend tests, four backend tests, pip check and the frontend production build passed. Using the ignored backend/.env, SQLAlchemy and PyMySQL connected as the eventflow application user to the normal MySQL 8.0.45 instance at 127.0.0.1:3306 and selected the eventflow database. Both the direct and Vite-proxied /api/ready checks returned HTTP 200 with status ready. SQLAlchemy builds its URL from individual settings, so the password is passed as entered without manual URL encoding.
 
 For an existing database, skip the CREATE statements. Use a dedicated application account with existing access. Keep its password in the ignored backend/.env. Do not change existing passwords or enter credentials in chat.
+
+## Phase 01 walkthrough
+
+1. Open /register. Enter organization name, email, phone, a 10 to 128 character password, description and a PNG or JPEG logo up to 2 MiB and four million pixels.
+2. Submit, sign in on /login and open /dashboard. Refresh. The backend should return the same organization and logo. Try registering the same email with different capitalization to check duplicate detection.
+3. Sign out and revisit /dashboard. The UI redirects to sign-in and GET /api/auth/me returns 401. Using another organization's ID on the logo endpoint returns 404.
+4. The dashboard currently shows the organization's profile. Event totals, participant lists and all other Module 2 features are outside this phase.
+
+Registration accepts multipart data at POST /api/auth/register. Login accepts JSON at POST /api/auth/login. Both return only public profile fields. Passwords are hashed using Argon2id. Uploaded bytes are decoded and resized before writing a generated PNG filename. The database stores that filename.
+
+Login sets an eight-hour, HttpOnly, SameSite=Strict JWT cookie scoped to /api. React reads the current profile from the server, including after refresh. Protected routes verify the signature, issuer, expiry and organization session version. POST /api/auth/logout clears the cookie and increments the version in MySQL, invalidating all active logins for that organization. GET /api/organizations/{organization_id}/logo uses the shared owner check. Future event queries must also filter by the authenticated organization.
+
+Browser writes require the X-EventFlow-Request header with value 1. Axios adds it automatically. Cross-origin pages cannot submit this header without a successful preflight. The API has no cross-origin allowance. Preserve same-origin routing and do not enable permissive credentialed CORS. For a public deployment also set ingress request size limits and sign-in throttling, provision HTTPS and back up the uploads directory together with MySQL.
+
+Verification on 10 December 2026 included a Chrome session at 390px width against Vite, FastAPI and the normal MySQL instance. Registration, login, refresh persistence, logo loading, logout and subsequent redirect passed. The generated test organization and logo were removed. Isolated API tests use temporary SQLite databases and generated credentials.

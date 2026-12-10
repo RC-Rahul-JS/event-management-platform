@@ -1,6 +1,6 @@
 # Assignment and progress checklist
 
-Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. No domain module has started.
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. Module 1 is implemented. Module 2 has not started.
 
 ## Phase 00 • verified 10 December 2026
 
@@ -14,11 +14,19 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 - [x] Both dev servers started; /status and proxied /api/health returned HTTP 200.
 - [x] Normal MySQL verification. SQLAlchemy and PyMySQL queried VERSION() and DATABASE() on the existing application connection. Confirmed MySQL 8.0.45 and the eventflow database. Direct and proxied /api/ready both returned HTTP 200 with status ready.
 
+## Phase 01 verification
+
+- [x] Created the organizations schema on local MySQL, ran the SQL twice and compared the resulting columns with the ORM.
+- [x] Validated registration, case-insensitive duplicate email rejection, Argon2id hash verification, logo decoding and file size restrictions.
+- [x] Verified sign-in, bad credentials, anonymous access denial, invalid cookie handling, HttpOnly session cookies, CSRF rejection, cross-owner denial and logout revocation.
+- [x] Chrome verified mobile-width signup, login, reload, logo rendering, logout and protected redirect against real MySQL. Test records were cleaned up.
+- [x] Final backend checks: 10 Pytest tests passed, Ruff passed and pip check found no broken requirements. One Starlette test-client deprecation warning remains. Frontend checks: 5 Vitest tests passed, ESLint passed and Vite production build succeeded.
+
 ## Core modules and acceptance checks
 
 | Module | Deliverable and how to check it |
 |---|---|
-| [ ] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Verify login, logout, private dashboard and server-side rejection of another organization's event, participant and export requests. |
+| [x] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Login, logout, private dashboard and server-side ownership checks are verified for profiles/logos. Extend isolation tests to events, participants and exports when those modules exist. |
 | [ ] 2. Organization dashboard | Compare total events, active events, registrations, upcoming/past lists and recent signups against known records. Verify quick event creation. |
 | [ ] 3. Event creation | Save and reload name, description, category, date, start/end time, venue, online/offline mode, organizer, contact, banner and logo. Validate invalid input. |
 | [ ] 4. Landing page builder • highest priority | Build without code from at least one template. Edit headings, descriptions and highlights, upload banner/images, add/remove/reorder About, Schedule, Speakers/Guests, Sponsors, Venue, FAQ and Contact with up/down buttons. Change colors and fonts. Compare preview to published output. |
@@ -27,7 +35,7 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchec
 | [ ] 7. Publishing | Use a unique readable URL. Visit without login, inspect published page, fill form and select ticket. Verify publishing, unpublishing and closing registrations independently. |
 | [ ] 8. Participant registration | Save every submitted answer and selected category. Verify unique registration ID, confirmation page and SMTP confirmation email. Sandbox mail is acceptable. |
 | [ ] 9. Event dashboard | Verify total and category counts, seats remaining, full participant details, search by name/email/phone, ticket/date filters and CSV export. Edit event details, page and ticket categories. Test close, publish/unpublish and delete or cancel actions. |
-| [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Only shell and service checks exist today. |
+| [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Shell, service checks and account screens exist today. |
 
 ## Bonus and submission
 

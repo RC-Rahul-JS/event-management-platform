@@ -116,3 +116,21 @@ def test_session_and_ownership(workspace):
     assert client.post("/api/auth/logout").status_code == 204
     client.cookies.set("eventflow_session", token)
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_invalid_session_cookie(workspace):
+    client, _ = workspace
+    client.cookies.set("eventflow_session", secrets.token_urlsafe(40))
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_registration_requires_csrf_header(workspace):
+    client, _ = workspace
+    client.headers.pop("X-EventFlow-Request")
+    assert register(client, form()).status_code == 403
+
+
+def test_large_logo_is_rejected(workspace):
+    client, _ = workspace
+    assert register(client, form(), bytes(logos.MAX_BYTES + 1)).status_code == 413
+    assert not logos.LOGO_DIR.exists()
