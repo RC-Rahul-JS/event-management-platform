@@ -15,6 +15,9 @@ from app.organizations import get_session, hasher
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", secrets.token_urlsafe(48))
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    monkeypatch.setenv("DB_PASSWORD", "unused")
     engine = create_engine("sqlite:///" + (tmp_path / "test.db").as_posix())
     Base.metadata.create_all(engine)
 
@@ -80,3 +83,36 @@ def test_invalid_registration(workspace):
     assert register(client, dict(form(), phone="invalid")).status_code == 422
     assert register(client, dict(form(), email="invalid")).status_code == 422
     assert register(client, dict(form(), password="short")).status_code == 422
+
+
+def test_session_and_ownership(workspace):
+    client, _ = workspace
+    fields = form()
+    org = register(client, fields).json()
+    other = register(client, dict(fields, email="another@example.com")).json()
+    assert client.get("/api/auth/me").status_code == 401
+    credentials = {k: fields[k] for k in ("email", "password")}
+    assert (
+        client.post(
+            "/api/auth/login", json=dict(credentials, password="wrong")
+        ).status_code
+        == 401
+    )
+    login = client.post("/api/auth/login", json=credentials)
+    assert login.status_code == 200
+    cookie = login.headers["set-cookie"].lower()
+    assert all(
+        flag in cookie
+        for flag in ("httponly", "secure", "samesite=strict", "path=/api")
+    )
+    token = client.cookies.get("eventflow_session")
+    assert client.get("/api/auth/me").json()["id"] == org["id"]
+    assert client.get(f"/api/organizations/{org['id']}/logo").status_code == 200
+    assert client.get(f"/api/organizations/{other['id']}/logo").status_code == 404
+    assert (
+        client.post("/api/auth/logout", headers={"X-EventFlow-Request": ""}).status_code
+        == 403
+    )
+    assert client.post("/api/auth/logout").status_code == 204
+    client.cookies.set("eventflow_session", token)
+    assert client.get("/api/auth/me").status_code == 401

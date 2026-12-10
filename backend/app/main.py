@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
-from app.errors import install_handlers
+from app.auth import router as auth_router
+from app.errors import error, install_handlers
 from app.health import router
 from app.organizations import router as organization_router
 
@@ -17,3 +18,26 @@ app.include_router(router)
 
 
 app.include_router(organization_router)
+
+app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def protect_browser_writes(request, call_next):
+    # Browsers require CORS preflight for custom headers. No cross-origin
+    # origins are allowed, so foreign sites cannot make credentialed writes.
+    if (
+        request.url.path.startswith("/api/")
+        and request.method
+        not in {
+            "GET",
+            "HEAD",
+            "OPTIONS",
+        }
+        and request.headers.get("X-EventFlow-Request") != "1"
+    ):
+        return error(403, "csrf", "Request origin could not be verified.")
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/auth/", "/api/organizations/")):
+        response.headers["Cache-Control"] = "no-store"
+    return response

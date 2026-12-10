@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,3 +9,5 @@ class Settings(BaseSettings):
     db_name: str = "eventflow"
     db_user: str = "eventflow"
     db_password: SecretStr
+    jwt_secret: SecretStr = Field(min_length=32)
+    cookie_secure: bool = True
