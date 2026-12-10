@@ -1,0 +1,94 @@
+# EventFlow
+
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 00** supplies the workspace shell and service checks. There are no accounts, domain tables or event workflows yet.
+
+## Run on Windows
+
+Use PowerShell, Node 22.12 or later, Python 3.13 and MySQL Community Server 8.0 or 8.4 with the command-line client. Select a local TCP connection on port 3306 during MySQL setup and keep the administrator password. Workbench alone does not run a database server.
+
+### 1. Create the database and application account
+
+Start the configured MySQL Windows service if it is stopped. Use an administrator PowerShell for service control. The default service for MySQL 8.0 is commonly MySQL80. Discover the actual name before starting it.
+
+```powershell
+Get-Service -Name 'MySQL*'
+# If the installed service is MySQL80 and is stopped:
+Start-Service MySQL80
+```
+
+Open the SQL client. Adjust the installation directory for MySQL 8.4 or a custom path.
+
+```powershell
+& "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
+```
+
+At the **mysql>** prompt, run the following once for a new setup. Replace the password placeholder with a unique local password first. A long random alphanumeric password is easy to paste into both SQL and the env file. For an existing account, reuse its actual credentials. Phase 00 needs no table creation privileges.
+
+```sql
+CREATE DATABASE eventflow CHARACTER SET utf8mb4;
+CREATE USER 'eventflow'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_YOUR_OWN_RANDOM_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE ON eventflow.* TO 'eventflow'@'127.0.0.1';
+EXIT;
+```
+
+### 2. Configure and start FastAPI
+
+From the repository root:
+
+```powershell
+cd backend
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+```
+
+Set DB_PASSWORD to the application's actual password. The other defaults are DB_USER=eventflow, DB_NAME=eventflow, DB_HOST=127.0.0.1 and DB_PORT=3306. These settings stay on the server. Never prefix credentials with VITE_ or add .env to Git.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Calling the venv interpreter directly avoids changing PowerShell execution policy. If the Python launcher is unavailable, use `python -m venv .venv` with Python 3.13 on PATH.
+
+### 3. Start React
+
+Open a second PowerShell at the repository root.
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://localhost:5173/status. The two checks call the real API. To check the database through Vite from another terminal, run `Invoke-RestMethod http://localhost:5173/api/ready`. A working connection returns a status of ready. If readiness returns 503, check the Windows service, host, port, database and application credentials, then restart FastAPI. Liveness at /api/health can succeed while MySQL is unavailable.
+
+## Code walkthrough
+
+- React Router selects the workspace page. Each service card uses useEffect to fetch its endpoint and useState for its loading state, response and retry action. Axios sends relative /api requests. Tailwind styles plain reusable components.
+- Vite forwards /api to FastAPI at http://127.0.0.1:8000. The optional frontend/.env setting API_PROXY_TARGET changes this destination. In production, route /api/* on the same HTTPS origin to FastAPI and serve the frontend build with an index.html fallback for UI routes.
+- FastAPI groups related routes in one application. Pydantic reads database settings. SQLAlchemy builds a connection URL from individual fields and reuses a PyMySQL connection pool. Readiness executes SELECT 1. Clients receive structured error messages without credentials.
+- MySQL fits events, ticket categories and participants because these records have clear relationships. Future builders will store ordered sections and field definitions in native MySQL JSON columns. Save answer labels and values with each submission so form edits preserve historical meaning.
+- Planned relationships are Organization → Events, Event → Ticket categories and Registrations, and Ticket category → Registrations. No migration tool is needed for the empty Phase 00 schema. Include repeatable SQL with the first schema change. Keep local development images under backend/uploads when upload features arrive.
+- Future registration will lock the event row and then the category row using SELECT ... FOR UPDATE inside one InnoDB transaction. Recheck both capacities and the registration window, insert the registration, update counts, then commit. Confirm the outcome before sending SMTP mail.
+
+## Local checks
+
+```powershell
+# From the repository root
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m ruff check app tests
+cd ../frontend
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+```
+
+The readiness unit tests simulate success and failure. A real MySQL check is recorded separately in docs/REQUIREMENTS.md. No demo credentials exist until organization accounts are implemented. Database and media backups, production hosting and the final demo are outside Phase 00.
+
+## Local verification on 10 December 2026
+
+Vite served the workspace at /status (HTTP 200), and FastAPI returned HTTP 200 at /api/health through the Vite proxy. Both linters, three frontend tests, four backend tests, pip check and the frontend production build passed. Using the ignored backend/.env, SQLAlchemy and PyMySQL connected as the eventflow application user to the normal MySQL 8.0.45 instance at 127.0.0.1:3306 and selected the eventflow database. Both the direct and Vite-proxied /api/ready checks returned HTTP 200 with status ready. SQLAlchemy builds its URL from individual settings, so the password is passed as entered without manual URL encoding.
+
+For an existing database, skip the CREATE statements. Use a dedicated application account with existing access. Keep its password in the ignored backend/.env. Do not change existing passwords or enter credentials in chat.

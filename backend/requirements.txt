@@ -1,0 +1,10 @@
+fastapi==0.166.0
+uvicorn==0.56.0
+SQLAlchemy==2.0.59
+PyMySQL[rsa]==1.1.2
+pydantic==2.14.4
+pydantic-settings==2.14.0
+# Local checks
+pytest==9.2.0
+httpx==0.28.1
+ruff==0.17.6

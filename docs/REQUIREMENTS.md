@@ -1,0 +1,38 @@
+# Assignment and progress checklist
+
+Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. Unchecked items are future work. No domain module has started.
+
+## Phase 00 • verified 10 December 2026
+
+- [x] Responsive React shell, overview, service checks, retry and unknown-route handling.
+- [x] FastAPI liveness, SQLAlchemy/PyMySQL readiness, structured errors and env example.
+- [x] Standard Python venv and pip installation. pip check found no broken requirements.
+- [x] Frontend lint, Vitest (3 passed) and production build. Backend Ruff and Pytest (4 passed, one Starlette test-client deprecation warning).
+- [x] Separate integration check used a new local MySQL 8.0.45 instance, an eventflow database and a dedicated TCP application account. Vite forwarded GET /api/ready to Uvicorn, which executed SELECT 1 and returned HTTP 200 with status ready. The temporary server was shut down. The user's normal MySQL service and credentials were left untouched.
+- [x] Owner approved simplified Phase 00. Final inventory matches the React/FastAPI/MySQL stack. No Compose, uv lock, Alembic baseline, shadcn configuration or query-state dependency remains.
+- [x] Rechecked both linters, 3 frontend tests, 4 backend tests, pip check and production build. Confirmed actual env files and backend/.venv are ignored. Both env examples are eligible for Git.
+- [x] Both dev servers started; /status and proxied /api/health returned HTTP 200.
+- [x] Normal MySQL verification. SQLAlchemy and PyMySQL queried VERSION() and DATABASE() on the existing application connection. Confirmed MySQL 8.0.45 and the eventflow database. Direct and proxied /api/ready both returned HTTP 200 with status ready.
+
+## Core modules and acceptance checks
+
+| Module | Deliverable and how to check it |
+|---|---|
+| [ ] 1. Organizations | Sign up with organization name, email, phone, password, logo and description. Verify login, logout, private dashboard and server-side rejection of another organization's event, participant and export requests. |
+| [ ] 2. Organization dashboard | Compare total events, active events, registrations, upcoming/past lists and recent signups against known records. Verify quick event creation. |
+| [ ] 3. Event creation | Save and reload name, description, category, date, start/end time, venue, online/offline mode, organizer, contact, banner and logo. Validate invalid input. |
+| [ ] 4. Landing page builder • highest priority | Build without code from at least one template. Edit headings, descriptions and highlights, upload banner/images, add/remove/reorder About, Schedule, Speakers/Guests, Sponsors, Venue, FAQ and Contact with up/down buttons. Change colors and fonts. Compare preview to published output. |
+| [ ] 5. Dynamic form builder • high priority | Add/remove required or optional fields for personal, contact, college/course/year and employment details. Test short/long text, email, phone, number, dropdown, radio, checkbox and date. Set custom options, validate required/email/phone, render the form on the public page and verify historical answers survive edits. |
+| [ ] 6. Tickets and capacity | Create multiple free categories, per-category quantities, event limit and start/end dates. Verify remaining seats and automatic closure. Race concurrent requests for the final seat and test the event-wide limit across categories. |
+| [ ] 7. Publishing | Use a unique readable URL. Visit without login, inspect published page, fill form and select ticket. Verify publishing, unpublishing and closing registrations independently. |
+| [ ] 8. Participant registration | Save every submitted answer and selected category. Verify unique registration ID, confirmation page and SMTP confirmation email. Sandbox mail is acceptable. |
+| [ ] 9. Event dashboard | Verify total and category counts, seats remaining, full participant details, search by name/email/phone, ticket/date filters and CSV export. Edit event details, page and ticket categories. Test close, publish/unpublish and delete or cancel actions. |
+| [ ] 11. UI/UX across screens | Check mobile/tablet/desktop, keyboard navigation, step-by-step event creation, validation on client and server, loading, empty, success and error states. Only shell and service checks exist today. |
+
+## Bonus and submission
+
+- [ ] Module 10: separate admin login, organizations/events and platform totals, activate/deactivate organizations and take down events.
+- [ ] Extra event images and video link, multiple templates, drag-and-drop ordering, file upload fields, custom min/max rules, downloadable QR ticket and registration history chart. Build after core. Automated tests already cover the foundation.
+- [ ] Individual original work. Documentation, tutorials, libraries and AI help are allowed. Be ready to explain and change the code live. Make meaningful commits after approval, keep secrets private and record assumptions.
+- [ ] Reviewer-accessible GitHub repository and detailed README with stack rationale, setup, env example, database schema or ER diagram, demo organization credentials (and admin credentials if built), implemented/skipped features, known issues and assumptions.
+- [ ] Record a 3–5 minute demo covering signup, event creation, both builders, tickets, publishing, visitor registration, participant list and CSV. Optional live link. Submit through the emailed form before 11 December 2026, 11:59 PM IST. Notify the hiring manager before the deadline if delayed.
