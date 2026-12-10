@@ -232,3 +232,97 @@ it("lists events, opens details, edits and deletes with confirmation", async () 
   expect(await screen.findByText("Live performance")).toBeTruthy();
   expect(put.mock.calls[0][0]).toBe("/events/11");
 });
+
+const sampleLanding = {
+  event: sampleDashboard.upcoming_events[0],
+  saved: false,
+  template: "classic",
+  heading: "Spring Showcase",
+  subheading: "Cultural · 2026-12-20",
+  description: "Live performance",
+  highlights: ["Cultural experience"],
+  banner: null,
+  theme_settings: {
+    primary_color: "#0F766E",
+    background_color: "#F8FAFC",
+    text_color: "#0F172A",
+    font_family: "sans",
+    surface_style: "clean",
+  },
+  sections: [
+    {
+      id: "about-default",
+      type: "about",
+      title: "About the Event",
+      content: "Live performance",
+      data: { image: null },
+    },
+    {
+      id: "contact-default",
+      type: "contact",
+      title: "Contact Information",
+      content: "",
+      data: {
+        organizer_name: "Drama club",
+        contact_email: "club@example.com",
+        contact_phone: "+91 98765 43210",
+        additional_info: "",
+      },
+    },
+  ],
+};
+
+it("edits landing content, adds and reorders sections, customizes appearance, and saves", async () => {
+  sessionStorage.clear();
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/landing-page") return { data: sampleLanding };
+    return { data: {} };
+  });
+  const put = vi.spyOn(api, "put").mockImplementation(async (_, payload) => ({
+    data: { ...sampleLanding, ...payload, saved: true },
+  }));
+
+  visit("/events/11/landing-page");
+  expect(await screen.findByDisplayValue("Spring Showcase")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Main page heading"), {
+    target: { value: "Grand Spring Showcase" },
+  });
+  expect(screen.getByText("Unsaved changes")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: /Sections/ }));
+  fireEvent.change(screen.getByLabelText("Add section type"), {
+    target: { value: "faq" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add section" }));
+  fireEvent.click(screen.getByRole("button", { name: "Move FAQs up" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+  fireEvent.change(screen.getByLabelText("Font family"), {
+    target: { value: "serif" },
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  expect(await screen.findByText("Landing page changes saved.")).toBeTruthy();
+  const savedPayload = put.mock.calls[0][1];
+  expect(savedPayload.heading).toBe("Grand Spring Showcase");
+  expect(savedPayload.theme_settings.font_family).toBe("serif");
+  expect(savedPayload.sections[1].type).toBe("faq");
+});
+
+it("renders full-page owner draft preview with registration integration placeholder", async () => {
+  sessionStorage.clear();
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/landing-page") {
+      return { data: { ...sampleLanding, saved: true } };
+    }
+    return { data: {} };
+  });
+
+  visit("/events/11/preview");
+  expect(await screen.findByText("Owner Draft Preview")).toBeTruthy();
+  expect(screen.getByText("Spring Showcase")).toBeTruthy();
+  expect(screen.getByText("Registration opens in Phase 05")).toBeTruthy();
+});
