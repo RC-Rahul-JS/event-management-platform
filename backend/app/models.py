@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime, time
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Time, func
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, String, Time, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -53,6 +53,34 @@ class Event(Base):
     status: Mapped[str] = mapped_column(
         String(20), default="draft", server_default="draft"
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+        server_default=func.now(),
+    )
+
+
+class EventLandingPage(Base):
+    __tablename__ = "event_landing_pages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), unique=True
+    )
+    template: Mapped[str] = mapped_column(
+        String(40), default="classic", server_default="classic"
+    )
+    heading: Mapped[str] = mapped_column(String(200))
+    subheading: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    description: Mapped[str] = mapped_column(String(5000))
+    highlights: Mapped[list] = mapped_column(JSON)
+    banner: Mapped[str | None] = mapped_column(String(64), default=None)
+    theme_settings: Mapped[dict] = mapped_column(JSON)
+    sections: Mapped[list] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utc_now_naive, server_default=func.now()
     )
