@@ -9,6 +9,7 @@ import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
 import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
+import { RegistrationFormBuilder } from "./RegistrationFormPages";
 
 export function ServiceCard({ name, path, expected }) {
   const [message, setMessage] = useState("");
@@ -92,6 +93,7 @@ export function App() {
           <Route path="events/:eventId" element={<EventDetails />} />
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
           <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
+          <Route path="events/:eventId/registration-form" element={<RegistrationFormBuilder />} />
           <Route path="status" element={<Status />} />
         </Route>
           <Route path="events/:eventId/preview" element={<LandingPagePreview />} />

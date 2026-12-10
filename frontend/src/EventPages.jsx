@@ -59,7 +59,9 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
               ? `/events/${eventId}/edit`
               : eventId && stepNumber === 2
                 ? `/events/${eventId}/landing-page`
-                : null;
+                : eventId && stepNumber === 3
+                  ? `/events/${eventId}/registration-form`
+                  : null;
           const cardClass =
             "block rounded-lg border px-3 py-2.5 text-xs " +
             (active
@@ -432,6 +434,12 @@ export function EventsList() {
                     >
                       Landing page
                     </Link>
+                    <Link
+                      to={`/events/${ev.id}/registration-form`}
+                      className="btn btn-secondary"
+                    >
+                      Form
+                    </Link>
                     <Link to={`/events/${ev.id}/edit`} className="btn btn-secondary">
                       <Icon name="edit" size={15} />
                       Edit
@@ -532,6 +540,9 @@ export function EventDetails() {
             </Link>
             <Link to={`/events/${event.id}/landing-page`} className="btn btn-primary">
               Landing page builder
+            </Link>
+            <Link to={`/events/${event.id}/registration-form`} className="btn btn-secondary">
+              Registration form
             </Link>
             <Link to={`/events/${event.id}/edit`} className="btn btn-secondary">
               <Icon name="edit" size={15} />
