@@ -77,37 +77,46 @@ function WorkflowSteps() {
 }
 
 function DeleteDialog({ event, busy, onCancel, onConfirm }) {
-  const ref = useRef(null);
   useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (event && !dialog.open && dialog.showModal) dialog.showModal();
-    if (!event && dialog.open && dialog.close) dialog.close();
-  }, [event]);
+    if (!event) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape" && !busy) onCancel();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [event, busy, onCancel]);
 
   if (!event) return null;
   return (
-    <dialog
-      ref={ref}
-      open
+    <div
+      role="dialog"
+      aria-modal="true"
       aria-labelledby="delete-dialog-title"
-      className="m-auto w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-lg backdrop:bg-slate-900/40"
+      onClick={() => {
+        if (!busy) onCancel();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
     >
-      <h2 id="delete-dialog-title" className="text-lg font-semibold text-ink">
-        Delete event?
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-muted">
-        This permanently removes <strong className="text-ink">{event.name}</strong> and its uploaded media.
-      </p>
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={busy} onClick={onConfirm}>
-          {busy ? "Deleting…" : "Confirm delete"}
-        </Button>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-xl border border-border bg-white p-6 shadow-xl"
+      >
+        <h2 id="delete-dialog-title" className="text-lg font-semibold text-ink">
+          Delete event?
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          This permanently removes <strong className="text-ink">{event.name}</strong> and its uploaded media.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={onConfirm}>
+            {busy ? "Deleting…" : "Confirm delete"}
+          </Button>
+        </div>
       </div>
-    </dialog>
+    </div>
   );
 }
 
@@ -174,9 +183,11 @@ function ImagePicker({
 export function EventsList() {
   const location = useLocation();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(location.state?.notice || "");
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -184,11 +195,16 @@ export function EventsList() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     let active = true;
-    setLoading(true);
+    setRefreshing(true);
     setError("");
     const params = new URLSearchParams();
-    if (search.trim()) params.set("search", search.trim());
+    if (debouncedSearch) params.set("search", debouncedSearch);
     if (statusFilter !== "all") params.set("status", statusFilter);
     const qs = params.toString();
     api
@@ -200,12 +216,17 @@ export function EventsList() {
         if (active) setError(errorMessage(err, "Unable to load events. Please try again."));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setInitialLoading(false);
+          setRefreshing(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [search, statusFilter, attempt]);
+  }, [debouncedSearch, statusFilter, attempt]);
+
+  const hasFilters = Boolean(search.trim()) || statusFilter !== "all";
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -270,9 +291,15 @@ export function EventsList() {
         </select>
       </div>
 
+      {refreshing && !initialLoading && (
+        <p role="status" className="mb-3 text-xs text-muted">
+          Updating list…
+        </p>
+      )}
+
       <ErrorMessage>{error}</ErrorMessage>
 
-      {loading ? (
+      {initialLoading ? (
         <Card className="p-6">
           <Loading>Loading your events…</Loading>
         </Card>
@@ -280,16 +307,34 @@ export function EventsList() {
         <Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
       ) : events.length === 0 ? (
         <Card>
-          <EmptyState
-            title="No events found"
-            description="Create an event to configure its details, location, organizer info, banner and logo."
-            action={
-              <Link to="/events/new" className="btn btn-primary">
-                <Icon name="plus" size={16} />
-                Create event
-              </Link>
-            }
-          />
+          {hasFilters ? (
+            <EmptyState
+              title="No matching events"
+              description="No events match your current search or status filter."
+              action={
+                <Button
+                  onClick={() => {
+                    setSearch("");
+                    setDebouncedSearch("");
+                    setStatusFilter("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              title="No events found"
+              description="Create an event to configure its details, location, organizer info, banner and logo."
+              action={
+                <Link to="/events/new" className="btn btn-primary">
+                  <Icon name="plus" size={16} />
+                  Create event
+                </Link>
+              }
+            />
+          )}
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -300,7 +345,7 @@ export function EventsList() {
                 ? `/api/events/${ev.id}/logo`
                 : "";
             return (
-              <Card key={ev.id} className="overflow-hidden">
+              <Card key={ev.id} className="flex flex-col overflow-hidden">
                 {thumb ? (
                   <img
                     src={thumb}
@@ -315,7 +360,7 @@ export function EventsList() {
                     <Icon name="calendar" className="text-primary" />
                   </div>
                 )}
-                <div className="p-5">
+                <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-start gap-3">
                     {ev.has_logo && (
                       <img
@@ -361,7 +406,7 @@ export function EventsList() {
                     </div>
                   </dl>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
                     <Link to={`/events/${ev.id}`} className="btn btn-secondary">
                       View
                     </Link>

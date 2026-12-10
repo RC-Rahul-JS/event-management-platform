@@ -190,21 +190,35 @@ it("validates and saves an event as draft", async () => {
 
 it("lists events, opens details, edits and deletes with confirmation", async () => {
   const existing = sampleDashboard.upcoming_events[0];
+  let currentEvents = [existing];
   vi.spyOn(api, "get").mockImplementation(async (path) => {
     if (path === "/auth/me") return { data: sampleOrg };
     if (path === "/events/11") return { data: existing };
-    if (path.startsWith("/events")) return { data: [existing] };
+    if (path.includes("status=published")) return { data: [] };
+    if (path.startsWith("/events")) return { data: currentEvents };
     return { data: {} };
   });
   const put = vi.spyOn(api, "put").mockResolvedValue({
     data: { ...existing, name: "Updated Showcase" },
   });
-  const del = vi.spyOn(api, "delete").mockResolvedValue({});
+  const del = vi.spyOn(api, "delete").mockImplementation(async () => {
+    currentEvents = [];
+    return {};
+  });
 
   visit("/events");
   expect(await screen.findByText("Spring Showcase")).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Filter by status"), {
+    target: { value: "published" },
+  });
+  expect(await screen.findByText("No matching events")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(await screen.findByText("Spring Showcase")).toBeTruthy();
+
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  expect(await screen.findByText("Delete event?")).toBeTruthy();
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.className).toContain("fixed inset-0");
   fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
   expect(await screen.findByText("Event deleted.")).toBeTruthy();
   expect(del).toHaveBeenCalledWith("/events/11");
