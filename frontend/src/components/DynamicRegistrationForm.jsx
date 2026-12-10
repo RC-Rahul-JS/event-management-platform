@@ -80,6 +80,11 @@ export function DynamicRegistrationForm({
   primaryColor = "#0D9488",
   submitLabel = "Validate Preview",
   previewMode = true,
+  publicMode = false,
+  selectedTicket = null,
+  requiresTicketSelection = false,
+  disabled = false,
+  disabledMessage = "",
   onSubmit,
 }) {
   const [values, setValues] = useState({});
@@ -115,10 +120,26 @@ export function DynamicRegistrationForm({
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (disabled) return;
     const validationErrors = validateRegistrationValues(fields, values);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
       setValidBanner("");
+      return;
+    }
+    if (publicMode && requiresTicketSelection && !selectedTicket) {
+      setValidBanner("");
+      setErrors((prev) => ({
+        ...prev,
+        _ticket: "Select an available free ticket category above to continue.",
+      }));
+      return;
+    }
+    if (publicMode) {
+      const ticketText = selectedTicket ? ` for ${selectedTicket.name} (Free)` : "";
+      setValidBanner(
+        `Your details${ticketText} passed validation. Participant registration submission and confirmation emails open in Phase 06.`,
+      );
       return;
     }
     if (previewMode) {
@@ -254,6 +275,21 @@ export function DynamicRegistrationForm({
         );
       })}
 
+      {errors._ticket && (
+        <p role="alert" className="text-xs font-medium text-[#DC2626] md:col-span-2">
+          {errors._ticket}
+        </p>
+      )}
+
+      {disabled && disabledMessage && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 md:col-span-2"
+        >
+          {disabledMessage}
+        </p>
+      )}
+
       {validBanner && (
         <p
           role="status"
@@ -266,7 +302,8 @@ export function DynamicRegistrationForm({
       <div className="pt-1 md:col-span-2">
         <button
           type="submit"
-          className="inline-flex min-h-10 items-center justify-center rounded-lg px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
+          disabled={disabled}
+          className="inline-flex min-h-10 items-center justify-center rounded-lg px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
           style={{ backgroundColor: primaryColor }}
         >
           {submitLabel}

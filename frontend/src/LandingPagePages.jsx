@@ -559,6 +559,7 @@ export function LandingPageBuilder() {
   const [event, setEvent] = useState(null);
   const [landing, setLanding] = useState(null);
   const [registrationFields, setRegistrationFields] = useState(null);
+  const [ticketState, setTicketState] = useState({ categories: null, availability: null });
   const [tab, setTab] = useState("content");
   const [openSectionId, setOpenSectionId] = useState(null);
   const [mobilePane, setMobilePane] = useState("editor");
@@ -577,8 +578,9 @@ export function LandingPageBuilder() {
     Promise.all([
       api.get(`/events/${eventId}/landing-page`),
       api.get(`/events/${eventId}/registration-form`).catch(() => null),
+      api.get(`/events/${eventId}/tickets`).catch(() => null),
     ])
-      .then(([{ data }, formRes]) => {
+      .then(([{ data }, formRes, ticketsRes]) => {
         if (!active) return;
         setEvent(data.event);
         setLanding({
@@ -593,6 +595,12 @@ export function LandingPageBuilder() {
         });
         if (formRes?.data?.fields) {
           setRegistrationFields(formRes.data.fields);
+        }
+        if (ticketsRes?.data?.categories) {
+          setTicketState({
+            categories: ticketsRes.data.categories,
+            availability: ticketsRes.data.availability || null,
+          });
         }
         setOpenSectionId(null);
         setDirty(false);
@@ -1327,6 +1335,8 @@ export function LandingPageBuilder() {
             landing={landing}
             compact
             registrationFields={registrationFields}
+            ticketCategories={ticketState.categories}
+            availability={ticketState.availability}
           />
         </div>
       </div>
@@ -1366,6 +1376,7 @@ export function LandingPagePreview() {
   const hasInitial = useRef(Boolean(data));
   const [loading, setLoading] = useState(!hasInitial.current);
   const [registrationFields, setRegistrationFields] = useState(null);
+  const [ticketState, setTicketState] = useState({ categories: null, availability: null });
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -1374,8 +1385,9 @@ export function LandingPagePreview() {
     Promise.all([
       api.get(`/events/${eventId}/landing-page`),
       api.get(`/events/${eventId}/registration-form`).catch(() => null),
+      api.get(`/events/${eventId}/tickets`).catch(() => null),
     ])
-      .then(([{ data: res }, formRes]) => {
+      .then(([{ data: res }, formRes, ticketsRes]) => {
         if (!active) return;
         setData((prev) =>
           prev?.unsaved
@@ -1397,6 +1409,12 @@ export function LandingPagePreview() {
         );
         if (formRes?.data?.fields) {
           setRegistrationFields(formRes.data.fields);
+        }
+        if (ticketsRes?.data?.categories) {
+          setTicketState({
+            categories: ticketsRes.data.categories,
+            availability: ticketsRes.data.availability || null,
+          });
         }
       })
       .catch((err) => {
@@ -1476,6 +1494,8 @@ export function LandingPagePreview() {
         event={data.event}
         landing={data.landing}
         registrationFields={registrationFields}
+        ticketCategories={ticketState.categories}
+        availability={ticketState.availability}
       />
     </div>
   );

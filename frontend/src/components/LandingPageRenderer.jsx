@@ -22,8 +22,12 @@ function formatTime(value) {
   return value ? value.slice(0, 5) : "";
 }
 
-export function mediaUrl(eventId, filename) {
-  if (!eventId || !filename) return "";
+export function mediaUrl(eventId, filename, publicSlug = null) {
+  if (!filename) return "";
+  if (publicSlug) {
+    return `/api/public/events/${encodeURIComponent(publicSlug)}/images/${filename}`;
+  }
+  if (!eventId) return "";
   return `/api/events/${eventId}/landing-page/images/${filename}`;
 }
 
@@ -88,7 +92,13 @@ function SectionHeading({ eyebrow, title, primaryColor }) {
   );
 }
 
-function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
+function RenderSection({
+  eventId,
+  publicSlug,
+  section,
+  primaryColor,
+  surfaceStyle,
+}) {
   const data = section.data || {};
   const eyebrow = SECTION_EYEBROWS[section.type] || section.type;
   const isWide =
@@ -129,7 +139,7 @@ function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
           </div>
           {data.image && (
             <img
-              src={mediaUrl(eventId, data.image)}
+              src={mediaUrl(eventId, data.image, publicSlug)}
               alt={section.title}
               className="max-h-44 w-full rounded-xl border border-slate-200 object-cover"
             />
@@ -202,7 +212,7 @@ function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
               >
                 {speaker.photo ? (
                   <img
-                    src={mediaUrl(eventId, speaker.photo)}
+                    src={mediaUrl(eventId, speaker.photo, publicSlug)}
                     alt={speaker.name}
                     className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover"
                   />
@@ -271,7 +281,7 @@ function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
                 >
                   {sponsor.logo && (
                     <img
-                      src={mediaUrl(eventId, sponsor.logo)}
+                      src={mediaUrl(eventId, sponsor.logo, publicSlug)}
                       alt={`${sponsor.name} logo`}
                       className="h-7 w-7 shrink-0 rounded object-contain"
                     />
@@ -381,7 +391,12 @@ export function LandingPageRenderer({
   landing,
   compact = false,
   registrationFields = null,
+  ticketCategories = null,
+  availability = null,
+  publicSlug = null,
 }) {
+  const [chosenCategoryId, setChosenCategoryId] = useState(null);
+
   const theme = landing.theme_settings || {
     primary_color: "#0D9488",
     background_color: "#F8FAFC",
@@ -394,10 +409,25 @@ export function LandingPageRenderer({
   const textColor = theme.text_color || "#0F172A";
   const fontFamily = FONT_MAP[theme.font_family] || FONT_MAP.sans;
 
-  const bannerSrc = mediaUrl(event?.id, landing.banner);
-  const eventLogoSrc = event?.has_logo ? `/api/events/${event.id}/logo` : "";
+  const bannerSrc = mediaUrl(event?.id, landing.banner, publicSlug);
+  const eventLogoSrc = event?.has_logo
+    ? publicSlug
+      ? `/api/public/events/${encodeURIComponent(publicSlug)}/logo`
+      : `/api/events/${event.id}/logo`
+    : "";
   const isModern = landing.template === "modern";
   const sections = landing.sections || [];
+
+  const hasTickets = Array.isArray(ticketCategories) && ticketCategories.length > 0;
+  const isPublic = Boolean(publicSlug);
+  const canRegister = availability ? Boolean(availability.accepting_registrations) : true;
+  const availableCategories = hasTickets
+    ? ticketCategories.filter((c) => c.available && canRegister)
+    : [];
+  const selectedCategory =
+    availableCategories.find((c) => c.id === chosenCategoryId) ||
+    availableCategories[0] ||
+    null;
 
   const contactSection = sections.find((s) => s.type === "contact")?.data;
   const footerEmail = contactSection?.contact_email || event?.contact_email || "";
@@ -584,16 +614,17 @@ export function LandingPageRenderer({
             <RenderSection
               key={section.id}
               eventId={event?.id}
+              publicSlug={publicSlug}
               section={section}
               primaryColor={primaryColor}
               surfaceStyle={theme.surface_style}
             />
           ))}
 
-          {/* Registration Section (integrated with saved Phase 04 form) */}
+          {/* Registration Section (integrated with dynamic form & ticket categories) */}
           <section
             id="lp-register"
-            aria-label="Registration preview"
+            aria-label={isPublic ? "Event registration" : "Registration preview"}
             className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:col-span-2"
           >
             <div
@@ -610,12 +641,14 @@ export function LandingPageRenderer({
                   Register for {landing.heading || event?.name || "this event"}
                 </h2>
                 <p className="mt-1 text-xs text-slate-200">
-                  {Array.isArray(registrationFields)
-                    ? "Preview of your event registration form. Live attendee submissions open in Phase 06."
-                    : "Registration form fields and free ticket categories will connect here in upcoming phases."}
+                  {isPublic
+                    ? availability?.message || "Choose a free ticket category and fill in your registration details."
+                    : Array.isArray(registrationFields)
+                      ? "Preview of your event registration form. Live attendee submissions open in Phase 06."
+                      : "Registration form fields and free ticket categories will connect here in upcoming phases."}
                 </p>
               </div>
-              {!Array.isArray(registrationFields) && (
+              {!Array.isArray(registrationFields) && !hasTickets && (
                 <button
                   type="button"
                   disabled
@@ -625,14 +658,103 @@ export function LandingPageRenderer({
                 </button>
               )}
             </div>
-            {Array.isArray(registrationFields) && (
-              <div className="p-5 sm:p-6">
-                <DynamicRegistrationForm
-                  fields={registrationFields}
-                  primaryColor={primaryColor}
-                  previewMode
-                  submitLabel="Validate Registration Preview"
-                />
+
+            {(hasTickets || Array.isArray(registrationFields) || (isPublic && availability && !canRegister)) && (
+              <div className="space-y-5 p-5 sm:p-6">
+                {availability && !canRegister && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 sm:text-sm"
+                  >
+                    {availability.message}
+                  </div>
+                )}
+
+                {hasTickets && (
+                  <div>
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Select a Free Ticket Category
+                      </h3>
+                      {availability?.event_remaining != null && (
+                        <span className="text-xs font-medium text-slate-500">
+                          {availability.event_remaining} total seats remaining
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {ticketCategories.map((cat) => {
+                        const enabled = Boolean(cat.available && canRegister);
+                        const selected = enabled && selectedCategory?.id === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            disabled={!enabled}
+                            aria-pressed={selected}
+                            onClick={() => setChosenCategoryId(cat.id)}
+                            className={
+                              "flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors " +
+                              (selected
+                                ? "bg-teal-50/50 shadow-sm"
+                                : enabled
+                                  ? "border-slate-200 bg-white hover:border-slate-300"
+                                  : "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60")
+                            }
+                            style={
+                              selected
+                                ? { borderColor: primaryColor, boxShadow: `0 0 0 1px ${primaryColor}` }
+                                : undefined
+                            }
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-sm font-bold text-slate-900">
+                                {cat.name}
+                              </span>
+                              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800">
+                                Free
+                              </span>
+                            </div>
+                            <p className="mt-2 text-xs font-medium text-slate-600">
+                              {cat.remaining > 0
+                                ? `${cat.remaining} remaining`
+                                : "Full"}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {selectedCategory && (
+                      <p className="mt-2.5 text-xs font-medium text-slate-700">
+                        Selected ticket:{" "}
+                        <span className="font-bold text-slate-900">
+                          {selectedCategory.name}
+                        </span>{" "}
+                        (Free)
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {Array.isArray(registrationFields) && (
+                  <DynamicRegistrationForm
+                    fields={registrationFields}
+                    primaryColor={primaryColor}
+                    previewMode={!isPublic}
+                    publicMode={isPublic}
+                    selectedTicket={selectedCategory}
+                    requiresTicketSelection={hasTickets}
+                    disabled={isPublic && (!canRegister || (hasTickets && !selectedCategory))}
+                    disabledMessage={isPublic && !canRegister ? availability?.message : ""}
+                    submitLabel={
+                      isPublic
+                        ? canRegister
+                          ? "Continue Free Registration"
+                          : "Registration Unavailable"
+                        : "Validate Registration Preview"
+                    }
+                  />
+                )}
               </div>
             )}
           </section>
