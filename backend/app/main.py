@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.errors import install_handlers
 from app.health import router
+from app.organizations import router as organization_router
 
 app = FastAPI(
     title="EventFlow",
@@ -13,3 +14,6 @@ app = FastAPI(
 )
 install_handlers(app)
 app.include_router(router)
+
+
+app.include_router(organization_router)
