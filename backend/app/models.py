@@ -1,6 +1,17 @@
 from datetime import UTC, date, datetime, time
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Index, String, Time, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Time,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -37,6 +48,7 @@ class Event(Base):
         ForeignKey("organizations.id", ondelete="CASCADE")
     )
     name: Mapped[str] = mapped_column(String(160))
+    slug: Mapped[str] = mapped_column(String(180), unique=True)
     description: Mapped[str] = mapped_column(String(4000))
     category: Mapped[str] = mapped_column(String(80))
     event_date: Mapped[date] = mapped_column(Date)
@@ -52,6 +64,14 @@ class Event(Base):
     logo: Mapped[str | None] = mapped_column(String(64), default=None)
     status: Mapped[str] = mapped_column(
         String(20), default="draft", server_default="draft"
+    )
+    max_registrations: Mapped[int | None] = mapped_column(Integer, default=None)
+    registration_start_at: Mapped[datetime | None] = mapped_column(
+        DateTime, default=None
+    )
+    registration_end_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    registration_closed: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utc_now_naive, server_default=func.now()
@@ -100,6 +120,25 @@ class EventRegistrationForm(Base):
         ForeignKey("events.id", ondelete="CASCADE"), unique=True
     )
     fields: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+        server_default=func.now(),
+    )
+
+
+class TicketCategory(Base):
+    __tablename__ = "ticket_categories"
+    __table_args__ = (Index("idx_ticket_categories_event", "event_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(120))
+    capacity: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utc_now_naive, server_default=func.now()
     )
