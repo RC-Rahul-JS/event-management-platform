@@ -17,6 +17,7 @@ from app.models import (
     Event,
     EventLandingPage,
     EventRegistrationForm,
+    Organization,
     TicketCategory,
 )
 from app.organizations import Database
@@ -61,11 +62,13 @@ class PublicEventSummary(BaseModel):
     event_type: str
     venue: str | None
     online_event_url: str | None
+    promo_video_url: str | None = None
     organizer_name: str
     contact_email: str
     contact_phone: str
     has_banner: bool
     has_logo: bool
+    gallery_images: list[str] = []
     status: str
 
 
@@ -194,7 +197,11 @@ def evaluate_publish_readiness(
             link=f"/events/{event.id}/tickets",
         ),
     ]
-    can_publish = event.status != "cancelled" and all(item.ready for item in readiness)
+    can_publish = (
+        event.status != "cancelled"
+        and not event.moderated_by_admin
+        and all(item.ready for item in readiness)
+    )
     return readiness, can_publish
 
 
@@ -226,6 +233,11 @@ def get_publish_status(event_id: int, org: Current, db: Database):
 @router.post("/events/{event_id}/publish", response_model=PublishStatusOut)
 def publish_event(event_id: int, org: Current, db: Database):
     event = require_owned_event(db, org.id, event_id, for_update=True)
+    if event.moderated_by_admin or event.status == "taken_down":
+        raise HTTPException(
+            403,
+            "This event was taken down by platform administration and cannot be republished.",
+        )
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot be published.")
     categories = list_event_categories(db, event.id)
@@ -242,6 +254,11 @@ def publish_event(event_id: int, org: Current, db: Database):
 @router.post("/events/{event_id}/unpublish", response_model=PublishStatusOut)
 def unpublish_event(event_id: int, org: Current, db: Database):
     event = require_owned_event(db, org.id, event_id, for_update=True)
+    if event.moderated_by_admin or event.status == "taken_down":
+        raise HTTPException(
+            403,
+            "This event was taken down by platform administration.",
+        )
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot be unpublished.")
     event.status = "draft"
@@ -265,6 +282,11 @@ def close_event_registrations(event_id: int, org: Current, db: Database):
 @router.post("/events/{event_id}/registration-open", response_model=PublishStatusOut)
 def reopen_event_registrations(event_id: int, org: Current, db: Database):
     event = require_owned_event(db, org.id, event_id, for_update=True)
+    if event.moderated_by_admin or event.status == "taken_down":
+        raise HTTPException(
+            403,
+            "This event was taken down by platform administration.",
+        )
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot accept registrations.")
     event.registration_closed = False
@@ -286,7 +308,14 @@ def cancel_event(event_id: int, org: Current, db: Database):
 
 def require_published_event(db: Database, slug: str) -> Event:
     event = db.scalar(
-        select(Event).where(Event.slug == slug, Event.status == "published")
+        select(Event)
+        .join(Organization, Event.organization_id == Organization.id)
+        .where(
+            Event.slug == slug,
+            Event.status == "published",
+            Event.moderated_by_admin.is_(False),
+            Organization.is_active.is_(True),
+        )
     )
     if not event:
         raise HTTPException(404, "Event not found.")
@@ -349,11 +378,13 @@ def get_public_event_page(slug: str, db: Database):
             event_type=event.event_type,
             venue=event.venue,
             online_event_url=event.online_event_url,
+            promo_video_url=event.promo_video_url,
             organizer_name=event.organizer_name,
             contact_email=event.contact_email,
             contact_phone=event.contact_phone,
             has_banner=bool(event.banner),
             has_logo=bool(event.logo),
+            gallery_images=list(event.gallery_images or []),
             status=event.status,
         ),
         landing=landing,
@@ -383,6 +414,8 @@ def get_public_event_image(slug: str, filename: str, db: Database):
     allowed: set[str] = set()
     if event.banner:
         allowed.add(event.banner)
+    for gallery_img in event.gallery_images or []:
+        allowed.add(gallery_img)
     if landing_row:
         if landing_row.banner:
             allowed.add(landing_row.banner)

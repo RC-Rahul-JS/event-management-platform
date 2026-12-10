@@ -38,10 +38,12 @@ def current_org(request: Request, db: Database) -> Organization:
             issuer="eventflow",
             options={"require": ["exp", "iat", "sub", "ver"]},
         )
+        if claims.get("role") == "admin":
+            raise invalid
         org = db.get(Organization, int(claims["sub"]))
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise invalid from None
-    if not org or org.session_version != claims["ver"]:
+    if not org or not org.is_active or org.session_version != claims["ver"]:
         raise invalid
     return org
 
@@ -66,6 +68,11 @@ def login(body: Login, response: Response, db: Database):
         raise HTTPException(401, "Incorrect email or password.") from None
     if not org:
         raise HTTPException(401, "Incorrect email or password.")
+    if not org.is_active:
+        raise HTTPException(
+            403,
+            "This organization account has been deactivated by an administrator.",
+        )
     cfg = Settings()
     now = datetime.now(UTC)
     token = jwt.encode(

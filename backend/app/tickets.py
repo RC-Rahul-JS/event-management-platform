@@ -101,6 +101,7 @@ def compute_event_availability(
     now: datetime | None = None,
     category_counts: dict[int, int] | None = None,
     total_registrations: int = 0,
+    org_active: bool = True,
 ) -> tuple[AvailabilitySummaryOut, list[TicketCategoryOut]]:
     """Calculate event-wide and per-category remaining seats and window eligibility.
 
@@ -132,7 +133,15 @@ def compute_event_availability(
     start_at = normalize_naive_dt(event.registration_start_at)
     end_at = normalize_naive_dt(event.registration_end_at)
 
-    if event.status == "cancelled":
+    if not org_active:
+        state = "unavailable"
+        message = "Registrations are unavailable because the organizer account is deactivated."
+        accepting = False
+    elif event.moderated_by_admin or event.status == "taken_down":
+        state = "taken_down"
+        message = "This event has been taken down by platform administration."
+        accepting = False
+    elif event.status == "cancelled":
         state = "cancelled"
         message = "Registrations are unavailable because this event is cancelled."
         accepting = False
@@ -210,6 +219,7 @@ def validate_registration_eligibility(
     now: datetime | None = None,
     category_counts: dict[int, int] | None = None,
     total_registrations: int = 0,
+    org_active: bool = True,
 ) -> TicketCategoryOut:
     """Reusable Phase 06 guard enforcing event status, window, event cap, and category cap."""
     summary, cat_outs = compute_event_availability(
@@ -218,6 +228,7 @@ def validate_registration_eligibility(
         now=now,
         category_counts=category_counts,
         total_registrations=total_registrations,
+        org_active=org_active,
     )
     if not summary.accepting_registrations:
         raise HTTPException(409, summary.message)

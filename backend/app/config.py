@@ -18,3 +18,6 @@ class Settings(BaseSettings):
     smtp_from_email: str = "noreply@eventflow.local"
     smtp_use_tls: bool = True
     smtp_use_ssl: bool = False
+    admin_email: str = ""
+    admin_password: SecretStr = SecretStr("")
+    admin_name: str = "Platform Admin"

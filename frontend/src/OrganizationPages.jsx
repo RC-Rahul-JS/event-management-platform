@@ -280,6 +280,14 @@ export function AccountForm({ register = false }) {
                 {register ? "Sign in" : "Register your organization"}
               </Link>
             </p>
+            {!register && (
+              <p className="mt-2 text-center text-xs text-muted">
+                Platform moderator?{" "}
+                <Link className="account-link text-xs" to="/admin/login">
+                  Administrator sign in
+                </Link>
+              </p>
+            )}
           </div>
         </div>
       </div>

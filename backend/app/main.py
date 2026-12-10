@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from app.admin import router as admin_router
+from app.admin import seed_admin_from_env
 from app.auth import router as auth_router
 from app.dashboard import router as dashboard_router
 from app.errors import error, install_handlers
@@ -45,6 +47,9 @@ app.include_router(registrations_router)
 
 app.include_router(management_router)
 
+app.include_router(admin_router)
+seed_admin_from_env()
+
 
 @app.middleware("http")
 async def protect_browser_writes(request, call_next):
@@ -68,6 +73,7 @@ async def protect_browser_writes(request, call_next):
             "/api/organizations/",
             "/api/events",
             "/api/dashboard",
+            "/api/admin/",
             "/api/public/registrations/",
         )
     ) or (

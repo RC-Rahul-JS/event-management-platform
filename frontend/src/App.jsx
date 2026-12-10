@@ -6,6 +6,13 @@ import { fetchStatus } from "./lib/api";
 import { Workspace } from "./components/Workspace";
 import { Dashboard } from "./components/Dashboard";
 import { PageHeading } from "./components/UI";
+import {
+  AdminDashboard,
+  AdminEvents,
+  AdminLogin,
+  AdminOrganizations,
+  AdminWorkspace,
+} from "./AdminPages";
 import { AccountForm } from "./OrganizationPages";
 import { ConfirmationPage } from "./ConfirmationPage";
 import { EventManagementPage } from "./EventManagementPage";
@@ -109,6 +116,13 @@ export function App() {
           <Route path="registration/:receiptToken" element={<ConfirmationPage />} />
           <Route path="login" element={<AccountForm key="login" />} />
           <Route path="register" element={<AccountForm key="register" register />} />
+          <Route path="admin/login" element={<AdminLogin />} />
+          <Route path="admin" element={<AdminWorkspace />}>
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="organizations" element={<AdminOrganizations />} />
+            <Route path="events" element={<AdminEvents />} />
+          </Route>
           <Route
             path="*"
             element={
