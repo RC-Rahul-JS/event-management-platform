@@ -633,8 +633,126 @@ it("renders unauthenticated public event page with ticket categories and closed 
   expect(screen.getByText("30 remaining")).toBeTruthy();
   expect(screen.getByText("Full")).toBeTruthy();
   expect(screen.getByRole("button", { name: /VIP Pass/ }).disabled).toBe(true);
-  expect(screen.getByRole("button", { name: "Continue Free Registration" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Complete Free Registration" })).toBeTruthy();
 
   visit("/event/unpublished-draft");
   expect(await screen.findByText("Event unavailable")).toBeTruthy();
+});
+
+it("submits public registration and displays confirmation page with downloadable PDF ticket", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/public/events/tech-summit-2026") {
+      return {
+        data: {
+          event: { ...sampleDashboard.upcoming_events[0], slug: "tech-summit-2026", status: "published" },
+          landing: {
+            template: sampleLanding.template,
+            heading: sampleLanding.heading,
+            subheading: sampleLanding.subheading,
+            description: sampleLanding.description,
+            highlights: sampleLanding.highlights,
+            banner: null,
+            theme_settings: sampleLanding.theme_settings,
+            sections: sampleLanding.sections,
+          },
+          registration_fields: defaultFormResponse.fields,
+          categories: [
+            { id: 1, event_id: 11, name: "Student Pass", capacity: 30, is_free: true, registered_count: 0, remaining: 30, available: true },
+          ],
+          availability: {
+            event_remaining: 100,
+            state: "open",
+            message: "Free registration is open.",
+            accepting_registrations: true,
+          },
+        },
+      };
+    }
+    if (path === "/public/registrations/tok_abc_123") {
+      return {
+        data: {
+          registration_id: "EF-2026-AA11BB22",
+          receipt_token: "tok_abc_123",
+          ticket_category_id: 1,
+          ticket_category_name: "Student Pass",
+          is_free: true,
+          participant_name: "Asha Verma",
+          email_status: "sent",
+          ticket_download_url: "/api/public/registrations/tok_abc_123/ticket.pdf",
+          public_event_path: "/event/tech-summit-2026",
+          event: { ...sampleDashboard.upcoming_events[0], slug: "tech-summit-2026" },
+        },
+      };
+    }
+    return { data: {} };
+  });
+
+  const post = vi.spyOn(api, "post").mockResolvedValue({
+    data: {
+      registration_id: "EF-2026-AA11BB22",
+      receipt_token: "tok_abc_123",
+      ticket_category_id: 1,
+      ticket_category_name: "Student Pass",
+      is_free: true,
+      participant_name: "Asha Verma",
+      email_status: "sent",
+      ticket_download_url: "/api/public/registrations/tok_abc_123/ticket.pdf",
+      public_event_path: "/event/tech-summit-2026",
+      event: { ...sampleDashboard.upcoming_events[0], slug: "tech-summit-2026" },
+    },
+  });
+
+  visit("/event/tech-summit-2026");
+  expect(await screen.findByText("Select a Free Ticket Category")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Full Name/, { selector: "input" }), {
+    target: { value: "Asha Verma" },
+  });
+  fireEvent.change(screen.getByLabelText(/Email/, { selector: "input" }), {
+    target: { value: "asha@example.com" },
+  });
+  fireEvent.change(screen.getByLabelText(/Phone/, { selector: "input" }), {
+    target: { value: "9876543210" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Complete Free Registration" }));
+
+  expect(await screen.findByText("Registration Successful")).toBeTruthy();
+  expect(screen.getByText("EF-2026-AA11BB22")).toBeTruthy();
+  expect(screen.getByText("Confirmation email sent")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Download Ticket (PDF)" }).getAttribute("href"),
+  ).toBe("/api/public/registrations/tok_abc_123/ticket.pdf");
+  expect(post.mock.calls[0][0]).toBe("/public/events/tech-summit-2026/register");
+  expect(post.mock.calls[0][1].ticket_category_id).toBe(1);
+});
+
+it("displays real registration counts and recent registrations on dashboard", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/dashboard") {
+      return {
+        data: {
+          ...sampleDashboard,
+          stats: { ...sampleDashboard.stats, total_registrations: 4 },
+          upcoming_events: [{ ...sampleDashboard.upcoming_events[0], registrations_count: 4 }],
+          recent_registrations: [
+            {
+              id: 7,
+              registration_id: "EF-2026-99887766",
+              event_id: 11,
+              event_name: "Spring Showcase",
+              ticket_category_name: "General Admission",
+              participant_name: "Asha Verma",
+              participant_email: "asha@example.com",
+            },
+          ],
+        },
+      };
+    }
+    return { data: {} };
+  });
+
+  visit("/dashboard");
+  expect(await screen.findByText("EF-2026-99887766")).toBeTruthy();
+  expect(screen.getByText("Asha Verma")).toBeTruthy();
+  expect(screen.getByText(/4 registered/)).toBeTruthy();
 });

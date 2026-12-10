@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 05** adds free ticket categories, event-wide and per-category capacity tracking (`ticket_categories` + `events` registration settings), unique public event slugs, publishing readiness validation, and unauthenticated public landing pages (`/event/{slug}`). Participant submission and confirmation emails follow in Phase 06.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 06** completes public participant registration (`registrations` with MySQL row-level locking, dynamic answer snapshots, confirmation page, SMTP confirmation emails, real dashboard/ticket counts, and the downloadable PDF + QR code ticket bonus). Event participant management & CSV export arrive in Phase 07.
 
 ## Run on Windows
 
@@ -39,6 +39,7 @@ Get-Content -Raw backend/sql/002_events.sql | & "$env:ProgramFiles\MySQL\MySQL S
 Get-Content -Raw backend/sql/003_event_landing_pages.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/004_event_registration_forms.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/005_tickets_and_publishing.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/006_registrations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -213,3 +214,24 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 - **Stable public URL slug:** A unique readable `slug` is generated on event creation (with numeric suffixes on duplicates) and intentionally stays unchanged if the event name is edited later so shared links do not break.
 - **Availability formula:** Category remaining seats are `min(category_capacity - category_registered, max_registrations - total_registered)` with `0` registrations counted until Phase 06 adds participant submissions. `compute_event_availability` and `validate_registration_eligibility` in `backend/app/tickets.py` prepare the exact check for transactional Phase 06 booking.
 - **Public submission status:** Visitors can validate fields and select free ticket categories on `/event/{slug}`, while actual participant database storage and confirmation emails arrive in Phase 06. Paid tickets, pricing, QR codes, and discounts are excluded.
+
+## Phase 06 walkthrough (Participant Registration, Confirmation Email & QR Ticket)
+
+### Database schema (`backend/sql/006_registrations.sql`)
+- `registrations` references `events(id)` and `ticket_categories(id)` (`ON DELETE CASCADE`), storing unique `registration_id` (`EF-YYYY-XXXXXXXX`), unguessable `receipt_token`, optional searchable `participant_name`, `participant_email`, `participant_phone`, historical `form_answers` (`JSON` containing normalized answers + field metadata snapshot), `email_status` (`sent`, `failed`, `not_configured`), `email_error`, and `(event_id, idempotency_key)` uniqueness to block accidental double-click/retry duplicates.
+
+### Phase 06 API endpoints & concurrency locking
+- `POST /api/public/events/{slug}/register`: unauthenticated participant signup inside a MySQL transaction using `SELECT ... FOR UPDATE` on `events` and `ticket_categories`, counting real saved rows, validating dynamic answers (rejecting unknown field IDs), saving historical field snapshots, and sending confirmation email after DB commit without rolling back on SMTP failure.
+- `GET /api/public/registrations/{receipt_token}`: retrieves non-PII confirmation details using the unguessable `receipt_token` (`404` on predictable IDs/references).
+- `GET /api/public/registrations/{receipt_token}/ticket.pdf`: generates an EventFlow-branded A5 PDF pass with optional event logo, participant name (if collected), registration reference, ticket category (`Free`), date/time, venue, and a QR code encoding only `EVENTFLOW:{registration_id}` (no email/phone embedded).
+
+### SMTP configuration (`backend/.env.example`)
+- Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`, and `SMTP_USE_SSL` in `backend/.env` (works with Mailtrap sandbox or any standard SMTP server). Leaving `SMTP_HOST` empty accurately reports `not_configured` rather than falsely claiming `sent`.
+
+### Frontend routes & dashboard updates
+- `/event/:slug` (`PublicEventPage`) submits real registrations (`submission_key` prevents duplicate double-clicks) and navigates to `/registration/:receiptToken` (`ConfirmationPage`) with email delivery status and PDF download.
+- `Dashboard`, `My Events`, `Event Details`, and `TicketsPage` now compute live `total_registrations`, `recent_registrations`, `registrations_count`, and remaining seats directly from saved MySQL rows.
+
+### Assumptions & known limitations
+- **Published email rule & field mapping:** Published events must keep at least one required `email`-type field in their Registration Form so confirmation emails always have a recipient. Name, email, and phone extraction uses stable field IDs (`full_name`, `email`, `phone`) and field types (`email`, `phone`) rather than editable display labels, storing `NULL` when optional name/phone are omitted.
+- **Scope exclusions:** Full participant table, search/filters, and CSV export belong to Phase 07; attendance/QR check-in scanning and payment gateways remain excluded.
