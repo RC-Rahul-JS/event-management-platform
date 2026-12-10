@@ -558,6 +558,7 @@ export function LandingPageBuilder() {
   const editorRef = useRef(null);
   const [event, setEvent] = useState(null);
   const [landing, setLanding] = useState(null);
+  const [registrationFields, setRegistrationFields] = useState(null);
   const [tab, setTab] = useState("content");
   const [openSectionId, setOpenSectionId] = useState(null);
   const [mobilePane, setMobilePane] = useState("editor");
@@ -573,9 +574,11 @@ export function LandingPageBuilder() {
     let active = true;
     setLoading(true);
     setError("");
-    api
-      .get(`/events/${eventId}/landing-page`)
-      .then(({ data }) => {
+    Promise.all([
+      api.get(`/events/${eventId}/landing-page`),
+      api.get(`/events/${eventId}/registration-form`).catch(() => null),
+    ])
+      .then(([{ data }, formRes]) => {
         if (!active) return;
         setEvent(data.event);
         setLanding({
@@ -588,6 +591,9 @@ export function LandingPageBuilder() {
           theme_settings: data.theme_settings,
           sections: data.sections || [],
         });
+        if (formRes?.data?.fields) {
+          setRegistrationFields(formRes.data.fields);
+        }
         setOpenSectionId(null);
         setDirty(false);
       })
@@ -1316,7 +1322,12 @@ export function LandingPageBuilder() {
             <span>Live preview</span>
             <span>{theme.font_family} · {landing.template}</span>
           </div>
-          <LandingPageRenderer event={event} landing={landing} compact />
+          <LandingPageRenderer
+            event={event}
+            landing={landing}
+            compact
+            registrationFields={registrationFields}
+          />
         </div>
       </div>
     </>
@@ -1354,14 +1365,17 @@ export function LandingPagePreview() {
   });
   const hasInitial = useRef(Boolean(data));
   const [loading, setLoading] = useState(!hasInitial.current);
+  const [registrationFields, setRegistrationFields] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
     if (!hasInitial.current) setLoading(true);
-    api
-      .get(`/events/${eventId}/landing-page`)
-      .then(({ data: res }) => {
+    Promise.all([
+      api.get(`/events/${eventId}/landing-page`),
+      api.get(`/events/${eventId}/registration-form`).catch(() => null),
+    ])
+      .then(([{ data: res }, formRes]) => {
         if (!active) return;
         setData((prev) =>
           prev?.unsaved
@@ -1381,6 +1395,9 @@ export function LandingPagePreview() {
                 unsaved: false,
               },
         );
+        if (formRes?.data?.fields) {
+          setRegistrationFields(formRes.data.fields);
+        }
       })
       .catch((err) => {
         if (!active) return;
@@ -1455,7 +1472,11 @@ export function LandingPagePreview() {
         </div>
       </div>
 
-      <LandingPageRenderer event={data.event} landing={data.landing} />
+      <LandingPageRenderer
+        event={data.event}
+        landing={data.landing}
+        registrationFields={registrationFields}
+      />
     </div>
   );
 }

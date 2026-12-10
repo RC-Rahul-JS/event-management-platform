@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DynamicRegistrationForm } from "./DynamicRegistrationForm";
 import { Icon } from "./Icon";
 
 const FONT_MAP = {
@@ -375,7 +376,12 @@ function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
   );
 }
 
-export function LandingPageRenderer({ event, landing, compact = false }) {
+export function LandingPageRenderer({
+  event,
+  landing,
+  compact = false,
+  registrationFields = null,
+}) {
   const theme = landing.theme_settings || {
     primary_color: "#0D9488",
     background_color: "#F8FAFC",
@@ -584,33 +590,51 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
             />
           ))}
 
-          {/* Registration CTA Banner (Phase 04/05 integration point) */}
+          {/* Registration Section (integrated with saved Phase 04 form) */}
           <section
             id="lp-register"
             aria-label="Registration preview"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl p-5 text-white shadow-sm md:col-span-2 sm:px-6"
-            style={{
-              background: `linear-gradient(115deg, #0B172A 0%, ${primaryColor} 100%)`,
-            }}
+            className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:col-span-2"
           >
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-teal-200">
-                Tickets &amp; Registration
-              </p>
-              <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
-                Ready to join {landing.heading || event?.name || "this event"}?
-              </h2>
-              <p className="mt-1 text-xs text-slate-200">
-                Registration form fields and free ticket categories will connect here in upcoming phases.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled
-              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-white px-4 text-xs font-bold text-slate-900 opacity-90 sm:text-sm"
+            <div
+              className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-white sm:px-6"
+              style={{
+                background: `linear-gradient(115deg, #0B172A 0%, ${primaryColor} 100%)`,
+              }}
             >
-              Registration opens in Phase 05
-            </button>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-teal-200">
+                  Tickets &amp; Registration
+                </p>
+                <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+                  Register for {landing.heading || event?.name || "this event"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-200">
+                  {Array.isArray(registrationFields)
+                    ? "Preview of your event registration form. Live attendee submissions open in Phase 06."
+                    : "Registration form fields and free ticket categories will connect here in upcoming phases."}
+                </p>
+              </div>
+              {!Array.isArray(registrationFields) && (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-white px-4 text-xs font-bold text-slate-900 opacity-90 sm:text-sm"
+                >
+                  Registration opens in Phase 05
+                </button>
+              )}
+            </div>
+            {Array.isArray(registrationFields) && (
+              <div className="p-5 sm:p-6">
+                <DynamicRegistrationForm
+                  fields={registrationFields}
+                  primaryColor={primaryColor}
+                  previewMode
+                  submitLabel="Validate Registration Preview"
+                />
+              </div>
+            )}
           </section>
         </div>
       </main>
