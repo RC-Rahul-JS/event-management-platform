@@ -15,13 +15,14 @@ function visit(url) {
 
   );
 }
-it("shows the overview without invented event data", () => {
+it("opens the authenticated dashboard from the root", async () => {
+  vi.spyOn(api, "get").mockResolvedValue({data:{id:5,name:"Drama club"}});
   visit("/");
-  expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
+  expect(await screen.findByRole("heading", {name:"Dashboard"})).toBeTruthy();
 });
 it("provides a route home from unknown pages", () => {
   visit("/missing");
-  expect(screen.getByText("Return to overview").getAttribute("href")).toBe("/");
+  expect(screen.getByText("Return to dashboard").getAttribute("href")).toBe("/");
 });
 it("shows service errors and allows a real retry", async () => {
   const get = vi
@@ -53,7 +54,7 @@ it("submits a login, restores the profile from the server and signs out", async 
   fireEvent.change(screen.getByLabelText("Email"), {target:{value:"club@example.com"}});
   fireEvent.change(screen.getByLabelText("Password"), {target:{value:"test input"}});
   fireEvent.click(screen.getByRole("button",{name:"Sign in"}));
-  expect(await screen.findByText("Drama club")).toBeTruthy();
+  expect(await screen.findByRole("heading", {name:"Drama club"})).toBeTruthy();
   expect(post.mock.calls[0][0]).toBe("/auth/login");
   fireEvent.click(screen.getByRole("button",{name:"Sign out"}));
   expect(await screen.findByRole("heading",{name:"Sign in"})).toBeTruthy();

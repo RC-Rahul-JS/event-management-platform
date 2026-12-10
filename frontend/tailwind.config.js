@@ -1,15 +1,6 @@
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
-  theme: {
-    extend: {
-      colors: {
-        ink: "#162e2a",
-        muted: "#49645d",
-        canvas: "#f4f7f5",
-        primary: "#17594b",
-        border: "#cddad4",
-      },
-    },
-  },
-  plugins: [],
+  theme: { extend: { colors: {
+    ink: "#0F172A", muted: "#475569", canvas: "#F8FAFC", primary: "#0F766E", border: "#E2E8F0",
+  } } }, plugins: [],
 };

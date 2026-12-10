@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "./components/Button";
 import { api } from "./lib/api";
 
 function errorMessage(err) {
@@ -68,44 +67,5 @@ export function AccountForm({ register = false }) {
       <button className="rounded-lg bg-primary px-4 py-3 font-semibold text-white disabled:opacity-60" disabled={busy}>{busy ? "Please wait…" : title}</button>
     </form>
     <Link className="font-semibold text-primary underline" to={register ? "/login" : "/register"}>{register ? "Already registered? Sign in" : "Create an organization account"}</Link>
-  </section>;
-}
-
-export function Dashboard() {
-  const navigate = useNavigate();
-  const [org, setOrg] = useState(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    api.get("/auth/me").then(({data}) => { if (active) setOrg(data); })
-      .catch(err => {
-        if (!active) return;
-        if (err.response?.status === 401) navigate("/login", { replace: true });
-        else setError(errorMessage(err));
-      });
-    return () => { active = false; };
-  }, [navigate, attempt]);
-  async function logout() {
-    setBusy(true); setError("");
-    try { await api.post("/auth/logout"); navigate("/login", { replace: true }); }
-    catch (err) {
-      if (err.response?.status === 401) navigate("/login", { replace: true });
-      else setError(errorMessage(err));
-    } finally { setBusy(false); }
-  }
-  return <section className="panel">
-    <p className="eyebrow text-primary">Private workspace</p>
-    <h1 className="my-3 text-3xl font-semibold">Organization dashboard</h1>
-    {error && <p role="alert" className="my-4 text-red-800">{error}</p>}
-    {!org && (error ? <Button onClick={() => {setError(""); setAttempt(attempt + 1);}}>Retry</Button> : <p role="status">Checking your session…</p>)}
-    {org && <>
-      <img src={`/api/organizations/${org.id}/logo`} alt={org.name + " logo"} className="mt-6 h-20 w-20 rounded-xl border border-border object-contain"/>
-      <h2 className="mt-3 break-words text-2xl font-semibold">{org.name}</h2>
-      <p className="my-3 whitespace-pre-line break-words">{org.description}</p>
-      <p className="mb-6 break-words text-muted">{org.email} · {org.phone}</p>
-      <Button disabled={busy} onClick={logout}>{busy ? "Signing out…" : "Sign out"}</Button>
-    </>}
   </section>;
 }
