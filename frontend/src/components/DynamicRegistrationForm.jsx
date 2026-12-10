@@ -85,6 +85,9 @@ export function DynamicRegistrationForm({
   requiresTicketSelection = false,
   disabled = false,
   disabledMessage = "",
+  submitting = false,
+  submitError = "",
+  onRegisterSubmit = null,
   onSubmit,
 }) {
   const [values, setValues] = useState({});
@@ -118,9 +121,9 @@ export function DynamicRegistrationForm({
     setValue(fieldId, next);
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (disabled) return;
+    if (disabled || submitting) return;
     const validationErrors = validateRegistrationValues(fields, values);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
@@ -133,6 +136,10 @@ export function DynamicRegistrationForm({
         ...prev,
         _ticket: "Select an available free ticket category above to continue.",
       }));
+      return;
+    }
+    if (publicMode && onRegisterSubmit) {
+      await onRegisterSubmit(values);
       return;
     }
     if (publicMode) {
@@ -281,6 +288,12 @@ export function DynamicRegistrationForm({
         </p>
       )}
 
+      {submitError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#DC2626] md:col-span-2">
+          {submitError}
+        </p>
+      )}
+
       {disabled && disabledMessage && (
         <p
           role="status"
@@ -302,11 +315,11 @@ export function DynamicRegistrationForm({
       <div className="pt-1 md:col-span-2">
         <button
           type="submit"
-          disabled={disabled}
+          disabled={disabled || submitting}
           className="inline-flex min-h-10 items-center justify-center rounded-lg px-5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
           style={{ backgroundColor: primaryColor }}
         >
-          {submitLabel}
+          {submitting ? "Submitting Registration…" : submitLabel}
         </button>
       </div>
     </form>

@@ -394,6 +394,9 @@ export function LandingPageRenderer({
   ticketCategories = null,
   availability = null,
   publicSlug = null,
+  submitting = false,
+  submitError = "",
+  onRegisterSubmit = null,
 }) {
   const [chosenCategoryId, setChosenCategoryId] = useState(null);
 
@@ -746,10 +749,19 @@ export function LandingPageRenderer({
                     requiresTicketSelection={hasTickets}
                     disabled={isPublic && (!canRegister || (hasTickets && !selectedCategory))}
                     disabledMessage={isPublic && !canRegister ? availability?.message : ""}
+                    submitting={submitting}
+                    submitError={submitError}
+                    onRegisterSubmit={
+                      isPublic && onRegisterSubmit && selectedCategory
+                        ? (answers) => onRegisterSubmit(selectedCategory.id, answers)
+                        : null
+                    }
                     submitLabel={
                       isPublic
                         ? canRegister
-                          ? "Continue Free Registration"
+                          ? onRegisterSubmit
+                            ? "Complete Free Registration"
+                            : "Continue Free Registration"
                           : "Registration Unavailable"
                         : "Validate Registration Preview"
                     }

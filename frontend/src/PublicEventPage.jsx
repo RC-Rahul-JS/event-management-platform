@@ -1,24 +1,39 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Brand } from "./components/Icon";
 import { LandingPageRenderer } from "./components/LandingPageRenderer";
 import { Card, Loading } from "./components/UI";
 import { api } from "./lib/api";
 
+function makeSubmissionKey() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function PublicEventPage() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submissionKey] = useState(() => makeSubmissionKey());
+
+  const loadEvent = useCallback(async () => {
+    const res = await api.get(`/public/events/${encodeURIComponent(slug)}`);
+    return res.data;
+  }, [slug]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
-    api
-      .get(`/public/events/${encodeURIComponent(slug)}`)
-      .then((res) => {
-        if (active) setData(res.data);
+    loadEvent()
+      .then((payload) => {
+        if (active) setData(payload);
       })
       .catch((err) => {
         if (!active) return;
@@ -35,7 +50,37 @@ export function PublicEventPage() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [loadEvent]);
+
+  async function handleRegister(ticketCategoryId, answers) {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const { data: receipt } = await api.post(
+        `/public/events/${encodeURIComponent(slug)}/register`,
+        {
+          ticket_category_id: ticketCategoryId,
+          answers,
+          submission_key: submissionKey,
+        },
+      );
+      navigate(`/registration/${receipt.receipt_token}`, {
+        state: { receipt },
+      });
+    } catch (err) {
+      const message =
+        err.response?.data?.error?.message ||
+        "Unable to complete registration. Please check your details and try again.";
+      setSubmitError(message);
+      if (err.response?.status === 409) {
+        loadEvent()
+          .then((fresh) => setData(fresh))
+          .catch(() => {});
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -80,6 +125,9 @@ export function PublicEventPage() {
       ticketCategories={data.categories}
       availability={data.availability}
       publicSlug={slug}
+      submitting={submitting}
+      submitError={submitError}
+      onRegisterSubmit={handleRegister}
     />
   );
 }

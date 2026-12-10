@@ -7,6 +7,7 @@ import { Workspace } from "./components/Workspace";
 import { Dashboard } from "./components/Dashboard";
 import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
+import { ConfirmationPage } from "./ConfirmationPage";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
 import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
 import { PublicEventPage } from "./PublicEventPage";
@@ -103,6 +104,7 @@ export function App() {
         </Route>
           <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
           <Route path="event/:slug" element={<PublicEventPage />} />
+          <Route path="registration/:receiptToken" element={<ConfirmationPage />} />
           <Route path="login" element={<AccountForm key="login" />} />
           <Route path="register" element={<AccountForm key="register" register />} />
           <Route
