@@ -25,6 +25,7 @@ from app.tickets import (
     AvailabilitySummaryOut,
     TicketCategoryOut,
     compute_event_availability,
+    get_event_registration_counts,
     list_event_categories,
     normalize_naive_dt,
 )
@@ -117,7 +118,25 @@ def evaluate_publish_readiness(
     reg_form = db.scalar(
         select(EventRegistrationForm).where(EventRegistrationForm.event_id == event.id)
     )
-    form_ok = bool(reg_form and isinstance(reg_form.fields, list) and reg_form.fields)
+    has_fields = bool(
+        reg_form and isinstance(reg_form.fields, list) and reg_form.fields
+    )
+    has_required_email = bool(
+        has_fields
+        and any(
+            isinstance(item, dict)
+            and item.get("type") == "email"
+            and bool(item.get("required"))
+            for item in reg_form.fields
+        )
+    )
+    form_ok = has_fields and has_required_email
+    if not has_fields:
+        form_msg = "Save at least one field in Registration Form."
+    elif not has_required_email:
+        form_msg = "Keep or add a required Email field in Registration Form so confirmation emails can be sent."
+    else:
+        form_msg = f"{len(reg_form.fields)} registration field(s) saved."
 
     start_at = normalize_naive_dt(event.registration_start_at)
     end_at = normalize_naive_dt(event.registration_end_at)
@@ -164,9 +183,7 @@ def evaluate_publish_readiness(
             key="registration_form",
             label="Registration form",
             ready=form_ok,
-            message=f"{len(reg_form.fields)} registration field(s) saved."
-            if form_ok
-            else "Save at least one field in Registration Form.",
+            message=form_msg,
             link=f"/events/{event.id}/registration-form",
         ),
         ReadinessItem(
@@ -184,9 +201,15 @@ def evaluate_publish_readiness(
 def build_publish_status(db: Database, event: Event) -> PublishStatusOut:
     categories = list_event_categories(db, event.id)
     readiness, can_publish = evaluate_publish_readiness(db, event, categories)
-    summary, _ = compute_event_availability(event, categories)
+    total_registrations, category_counts = get_event_registration_counts(db, event.id)
+    summary, _ = compute_event_availability(
+        event,
+        categories,
+        category_counts=category_counts,
+        total_registrations=total_registrations,
+    )
     return PublishStatusOut(
-        event=event_to_out(event),
+        event=event_to_out(event, total_registrations),
         readiness=readiness,
         can_publish=can_publish,
         public_path=f"/event/{event.slug}",
@@ -202,7 +225,7 @@ def get_publish_status(event_id: int, org: Current, db: Database):
 
 @router.post("/events/{event_id}/publish", response_model=PublishStatusOut)
 def publish_event(event_id: int, org: Current, db: Database):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot be published.")
     categories = list_event_categories(db, event.id)
@@ -218,7 +241,7 @@ def publish_event(event_id: int, org: Current, db: Database):
 
 @router.post("/events/{event_id}/unpublish", response_model=PublishStatusOut)
 def unpublish_event(event_id: int, org: Current, db: Database):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot be unpublished.")
     event.status = "draft"
@@ -229,7 +252,7 @@ def unpublish_event(event_id: int, org: Current, db: Database):
 
 @router.post("/events/{event_id}/registration-close", response_model=PublishStatusOut)
 def close_event_registrations(event_id: int, org: Current, db: Database):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot change registration state.")
     # Manual close must keep the published landing page visible.
@@ -241,7 +264,7 @@ def close_event_registrations(event_id: int, org: Current, db: Database):
 
 @router.post("/events/{event_id}/registration-open", response_model=PublishStatusOut)
 def reopen_event_registrations(event_id: int, org: Current, db: Database):
-    event = require_owned_event(db, org.id, event_id)
+    event = require_owned_event(db, org.id, event_id, for_update=True)
     if event.status == "cancelled":
         raise HTTPException(422, "Cancelled events cannot accept registrations.")
     event.registration_closed = False
@@ -294,7 +317,13 @@ def get_public_event_page(slug: str, db: Database):
     )
     fields = form_row.fields if form_row else DEFAULT_FIELDS
     categories = list_event_categories(db, event.id)
-    summary, cat_outs = compute_event_availability(event, categories)
+    total_registrations, category_counts = get_event_registration_counts(db, event.id)
+    summary, cat_outs = compute_event_availability(
+        event,
+        categories,
+        category_counts=category_counts,
+        total_registrations=total_registrations,
+    )
 
     return PublicEventPageOut(
         event=PublicEventSummary(

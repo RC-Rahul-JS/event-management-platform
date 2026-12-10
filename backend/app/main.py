@@ -9,6 +9,7 @@ from app.landing_pages import router as landing_pages_router
 from app.organizations import router as organization_router
 from app.publishing import router as publishing_router
 from app.registration_forms import router as registration_forms_router
+from app.registrations import router as registrations_router
 from app.tickets import router as tickets_router
 
 app = FastAPI(
@@ -39,6 +40,8 @@ app.include_router(tickets_router)
 
 app.include_router(publishing_router)
 
+app.include_router(registrations_router)
+
 
 @app.middleware("http")
 async def protect_browser_writes(request, call_next):
@@ -57,7 +60,13 @@ async def protect_browser_writes(request, call_next):
         return error(403, "csrf", "Request origin could not be verified.")
     response = await call_next(request)
     if request.url.path.startswith(
-        ("/api/auth/", "/api/organizations/", "/api/events", "/api/dashboard")
+        (
+            "/api/auth/",
+            "/api/organizations/",
+            "/api/events",
+            "/api/dashboard",
+            "/api/public/registrations/",
+        )
     ) or (
         request.url.path.startswith("/api/public/events/")
         and "/images/" not in request.url.path
