@@ -1,6 +1,6 @@
 # EventFlow
 
-An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 03** adds the no-code event landing page builder (`event_landing_pages` with JSON theme & section config, all 7 section types, image uploads, live preview, and authenticated draft preview). Dynamic forms, tickets, publishing, and participant registration are still pending.
+An individual hiring assignment for Addon Shareware Private Limited. Organizers will build public event pages and signup forms, publish free events and manage participants. **Phase 04** adds the dynamic registration form builder (`event_registration_forms` with JSON field definitions across all 9 field types, client/server validation, live preview, and automatic integration into `LandingPageRenderer`). Tickets, public publishing, and participant submission are still pending.
 
 ## Run on Windows
 
@@ -37,6 +37,7 @@ After exiting the MySQL prompt, apply the repeatable schema from the repository 
 Get-Content -Raw backend/sql/001_organizations.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/002_events.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 Get-Content -Raw backend/sql/003_event_landing_pages.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
+Get-Content -Raw backend/sql/004_event_registration_forms.sql | & "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" -h 127.0.0.1 -P 3306 -u root -p eventflow
 ```
 
 ### 2. Configure and start FastAPI
@@ -164,4 +165,29 @@ Verification on 10 December 2026 included a Chrome session at 390px width agains
 
 ### Assumptions & known limitations
 - Two layout templates (`classic` and `modern`) are provided via safe React rendering (`LandingPageRenderer`); arbitrary HTML/CSS/JS injection is disallowed.
-- Draft previews remain authenticated and restricted to the event owner; public URLs and registration submission open in Phases 04–05 (a non-interactive registration placeholder marks the Phase 04 integration point).
+- Draft previews remain authenticated and restricted to the event owner; public URLs and real participant submission open in Phases 05–06.
+
+## Phase 04 walkthrough (Dynamic Registration Form Builder)
+
+### Database schema (`backend/sql/004_event_registration_forms.sql`)
+- `event_registration_forms` has a unique foreign key `event_id -> events(id) ON DELETE CASCADE`, storing `fields` (`JSON`), `created_at`, and `updated_at`.
+- Each field object keeps a stable `id`, `label`, `type`, `required` boolean, and `options` list (for choice types). Supported field types are all 9 PDF types: `short_text`, `long_text`, `email`, `phone`, `number`, `dropdown`, `radio`, `checkbox`, and `date`.
+
+### Phase 04 API endpoints & backend validation
+- `GET /api/events/{event_id}/registration-form`: returns saved configuration or editable initial defaults (`full_name`, `email`, `phone`) for the owning organization (`404` for non-owners, `401` when unauthenticated).
+- `PUT /api/events/{event_id}/registration-form`: validates field IDs (unique, slug-safe), labels, types, deduplicated choice options, CSRF header (`X-EventFlow-Request: 1`), and persists the event's registration form in `event_registration_forms`.
+- `validate_registration_answers(fields, answers)` in `backend/app/registration_forms.py` mirrors client validation (`validateRegistrationValues`) for required values, email format, 7–15 digit phone format, numeric values, ISO `YYYY-MM-DD` dates, and configured option membership (single choice for `dropdown`/`radio`, multi-select list for `checkbox`).
+
+### Frontend routes & integration
+- `/events/:eventId/registration-form` (`RegistrationFormBuilder`): Step 3 in the 5-step workflow (`WorkflowSteps`), pairing a **Form Fields** editor (left) with a live **Form Preview** powered by `DynamicRegistrationForm` (right) and **Validate Preview** testing without creating participant records.
+- `LandingPageRenderer` automatically embeds `DynamicRegistrationForm` inside `#lp-register` whenever `registrationFields` is supplied (both in `LandingPageBuilder` and `LandingPagePreview`), inheriting the landing page's primary color and section order.
+
+### Manual testing instructions
+1. Open an event from `/events` and click **Form** (or step 3 **Registration Form** inside any event workflow page) to visit `/events/{id}/registration-form`.
+2. Confirm initial editable defaults (`Full Name`, `Email`, `Phone`), click **Add Field**, test `dropdown`/`radio`/`checkbox` with custom options, toggle **Required field**, and test **Validate Preview** with empty required inputs, invalid email (`not-an-email`), and short phone (`123`).
+3. Click **Save Form**, refresh the page to confirm MySQL persistence, then click **Page Preview** (`/events/{id}/preview`) and scroll to the registration section to confirm the saved fields appear inside the landing page theme.
+
+### Assumptions & known limitations
+- **Participant contact field identification (for Phases 06 & 08):** Stable default IDs (`full_name`, `email`, `phone`) identify primary attendee contact fields first; if an organizer renames or recreates those fields, participant search and confirmation emails can fall back to the first `email`-type field, first `phone`-type field, and first `short_text` field matching name keywords (`name`, `full name`).
+- Preview validation runs purely client-side and never creates participant records; real ticket selection, public publishing, and participant submission arrive in Phases 05–06.
+- File upload fields, conditional logic, drag-and-drop reordering, and custom min/max rules are intentionally excluded from core Phase 04 scope.

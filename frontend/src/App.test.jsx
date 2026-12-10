@@ -360,3 +360,86 @@ it("renders full-page owner draft preview with registration integration placehol
   expect(q2Btn.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText("At the main gate.")).toBeTruthy();
 });
+
+const defaultFormResponse = {
+  event: sampleDashboard.upcoming_events[0],
+  saved: false,
+  fields: [
+    { id: "full_name", label: "Full Name", type: "short_text", required: true, options: [] },
+    { id: "email", label: "Email", type: "email", required: true, options: [] },
+    { id: "phone", label: "Phone", type: "phone", required: true, options: [] },
+  ],
+};
+
+it("builds registration fields with custom options, validates preview, and saves", async () => {
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/registration-form") return { data: defaultFormResponse };
+    return { data: {} };
+  });
+  const put = vi.spyOn(api, "put").mockImplementation(async (_, payload) => ({
+    data: { ...defaultFormResponse, saved: true, fields: payload.fields },
+  }));
+
+  visit("/events/11/registration-form");
+  expect(await screen.findByText("Form Fields")).toBeTruthy();
+  expect(screen.getByLabelText(/Full Name/, { selector: "input" })).toBeTruthy();
+
+  // Add a new checkbox field with custom option
+  fireEvent.click(screen.getByRole("button", { name: "Add Field" }));
+  fireEvent.change(screen.getByLabelText("Field label"), {
+    target: { value: "Tracks" },
+  });
+  fireEvent.change(screen.getByLabelText("Field type"), {
+    target: { value: "checkbox" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add option" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Option 3" }), {
+    target: { value: "Cloud" },
+  });
+
+  // Validate preview rejects empty required and bad email/phone
+  fireEvent.change(screen.getByLabelText(/Email/, { selector: "input" }), {
+    target: { value: "not-an-email" },
+  });
+  fireEvent.change(screen.getByLabelText(/Phone/, { selector: "input" }), {
+    target: { value: "123" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Validate Preview" }));
+  expect(await screen.findByText("Full Name is required.")).toBeTruthy();
+  expect(
+    screen.getByText("Enter a valid email address for Email."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText("Enter a phone number with 7 to 15 digits."),
+  ).toBeTruthy();
+
+  // Save configuration
+  fireEvent.click(screen.getByRole("button", { name: "Save Form" }));
+  expect(await screen.findByText("Registration form saved.")).toBeTruthy();
+  const savedFields = put.mock.calls[0][1].fields;
+  expect(savedFields).toHaveLength(4);
+  expect(savedFields[3].type).toBe("checkbox");
+  expect(savedFields[3].options).toEqual(["Option 1", "Option 2", "Cloud"]);
+});
+
+it("integrates saved registration form into LandingPageRenderer preview", async () => {
+  sessionStorage.clear();
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path === "/events/11/landing-page") {
+      return { data: { ...sampleLanding, saved: true } };
+    }
+    if (path === "/events/11/registration-form") {
+      return { data: { ...defaultFormResponse, saved: true } };
+    }
+    return { data: {} };
+  });
+
+  visit("/events/11/preview");
+  expect(
+    await screen.findByRole("button", { name: "Validate Registration Preview" }),
+  ).toBeTruthy();
+  expect(screen.getByLabelText(/Full Name/)).toBeTruthy();
+  expect(screen.queryByText("Registration opens in Phase 05")).toBeNull();
+});
