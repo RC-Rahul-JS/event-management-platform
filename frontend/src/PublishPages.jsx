@@ -99,6 +99,9 @@ export function PublishPage() {
         title="Publish Event"
         action={
           <div className="flex flex-wrap gap-2">
+            <Link to={`/events/${eventId}/manage`} className="btn btn-secondary">
+              Manage &amp; Participants
+            </Link>
             <Link to={`/events/${eventId}/preview`} className="btn btn-secondary">
               <Icon name="eye" size={15} />
               Preview Event
@@ -242,7 +245,11 @@ export function PublishPage() {
           </dl>
 
           <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
-            {!isPublished ? (
+            {event.status === "cancelled" ? (
+              <p className="text-xs font-medium text-amber-900">
+                This event is cancelled. Existing participant records stay accessible in Event Management.
+              </p>
+            ) : !isPublished ? (
               <Button
                 variant="primary"
                 disabled={busy || !can_publish}

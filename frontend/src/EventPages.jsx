@@ -437,6 +437,9 @@ export function EventsList() {
                   </dl>
 
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                    <Link to={`/events/${ev.id}/manage`} className="btn btn-primary">
+                      Manage
+                    </Link>
                     <Link to={`/events/${ev.id}`} className="btn btn-secondary">
                       View
                     </Link>
@@ -562,7 +565,10 @@ export function EventDetails() {
             <Link to="/events" className="btn btn-secondary">
               Back to events
             </Link>
-            <Link to={`/events/${event.id}/landing-page`} className="btn btn-primary">
+            <Link to={`/events/${event.id}/manage`} className="btn btn-primary">
+              Manage &amp; Participants
+            </Link>
+            <Link to={`/events/${event.id}/landing-page`} className="btn btn-secondary">
               Landing page builder
             </Link>
             <Link to={`/events/${event.id}/registration-form`} className="btn btn-secondary">

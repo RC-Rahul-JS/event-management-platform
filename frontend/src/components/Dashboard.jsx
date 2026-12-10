@@ -37,6 +37,9 @@ function EventRow({ event }) {
         )}
       </div>
       <div className="flex items-center gap-2">
+        <Link to={`/events/${event.id}/manage`} className="btn btn-primary min-h-9 px-3 text-xs">
+          Manage
+        </Link>
         <Link to={`/events/${event.id}`} className="btn btn-secondary min-h-9 px-3 text-xs">
           View
         </Link>

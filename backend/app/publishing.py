@@ -273,6 +273,17 @@ def reopen_event_registrations(event_id: int, org: Current, db: Database):
     return build_publish_status(db, event)
 
 
+@router.post("/events/{event_id}/cancel", response_model=PublishStatusOut)
+def cancel_event(event_id: int, org: Current, db: Database):
+    event = require_owned_event(db, org.id, event_id, for_update=True)
+    # Cancelling stops public visibility and all future registrations while preserving records.
+    event.status = "cancelled"
+    event.registration_closed = True
+    db.commit()
+    db.refresh(event)
+    return build_publish_status(db, event)
+
+
 def require_published_event(db: Database, slug: str) -> Event:
     event = db.scalar(
         select(Event).where(Event.slug == slug, Event.status == "published")
