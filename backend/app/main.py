@@ -1,7 +1,9 @@
 from fastapi import FastAPI
 
 from app.auth import router as auth_router
+from app.dashboard import router as dashboard_router
 from app.errors import error, install_handlers
+from app.events import router as events_router
 from app.health import router
 from app.organizations import router as organization_router
 
@@ -21,6 +23,10 @@ app.include_router(organization_router)
 
 app.include_router(auth_router)
 
+app.include_router(events_router)
+
+app.include_router(dashboard_router)
+
 
 @app.middleware("http")
 async def protect_browser_writes(request, call_next):
@@ -38,6 +44,8 @@ async def protect_browser_writes(request, call_next):
     ):
         return error(403, "csrf", "Request origin could not be verified.")
     response = await call_next(request)
-    if request.url.path.startswith(("/api/auth/", "/api/organizations/")):
+    if request.url.path.startswith(
+        ("/api/auth/", "/api/organizations/", "/api/events", "/api/dashboard")
+    ):
         response.headers["Cache-Control"] = "no-store"
     return response
