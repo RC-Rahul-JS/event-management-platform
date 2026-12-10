@@ -486,6 +486,7 @@ export function LandingPageBuilder() {
   const [event, setEvent] = useState(null);
   const [landing, setLanding] = useState(null);
   const [tab, setTab] = useState("content");
+  const [openSectionId, setOpenSectionId] = useState(null);
   const [mobilePane, setMobilePane] = useState("editor");
   const [newHighlight, setNewHighlight] = useState("");
   const [loading, setLoading] = useState(true);
@@ -514,6 +515,7 @@ export function LandingPageBuilder() {
           theme_settings: data.theme_settings,
           sections: data.sections || [],
         });
+        setOpenSectionId(null);
         setDirty(false);
       })
       .catch((err) => {
@@ -586,7 +588,7 @@ export function LandingPageBuilder() {
     patchLanding({ sections: next });
   }
 
-  async function saveChanges() {
+  async function saveChanges(closeEditor = false) {
     if (!landing.heading.trim() || !landing.description.trim()) {
       setError("Main page heading and event description are required.");
       return;
@@ -610,6 +612,7 @@ export function LandingPageBuilder() {
         sections: data.sections || [],
       });
       setDirty(false);
+      if (closeEditor) setOpenSectionId(null);
       setNotice("Landing page changes saved.");
     } catch (err) {
       setError(
@@ -665,7 +668,7 @@ export function LandingPageBuilder() {
             <Button
               variant="primary"
               disabled={saving}
-              onClick={saveChanges}
+              onClick={() => saveChanges(false)}
             >
               {saving ? <Loading>Saving…</Loading> : "Save Changes"}
             </Button>
@@ -707,9 +710,9 @@ export function LandingPageBuilder() {
           <Card className="p-5">
             <div className="mb-5 flex flex-wrap gap-2 border-b border-border pb-4" role="tablist">
               {[
-                ["content", "Content"],
-                ["sections", `Sections (${landing.sections.length})`],
-                ["appearance", "Appearance"],
+                ["content", "1. Page Info"],
+                ["sections", `2. Sections (${landing.sections.length})`],
+                ["appearance", "3. Colors & Font"],
               ].map(([key, label]) => (
                 <Button
                   key={key}
@@ -846,137 +849,240 @@ export function LandingPageBuilder() {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-teal-50/70 p-4">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">
-                      Add Schedule, Speakers / Guests, Sponsors &amp; FAQs
+                      Next: Add Schedule, Speakers / Guests, Sponsors &amp; FAQs
                     </p>
                     <p className="text-xs text-muted">
-                      Open the Sections tab to add, edit, or reorder all 7 landing page sections.
+                      Click to pick and edit any section on your page.
                     </p>
                   </div>
                   <Button variant="primary" onClick={() => setTab("sections")}>
-                    Manage Sections ({landing.sections.length})
+                    Open Sections →
                   </Button>
                 </div>
               </div>
             )}
 
-            {tab === "sections" && (
-              <div className="space-y-5">
-                <div className="rounded-xl border border-border bg-canvas p-4">
-                  <p className="text-sm font-semibold text-ink">
-                    Add a section (all 7 assignment sections)
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Click any section below to add it to your page and preview it immediately.
-                  </p>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {SECTION_CATALOG.map(([value, label, desc]) => {
-                      const count = landing.sections.filter((s) => s.type === value).length;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
+            {tab === "sections" && (() => {
+              const activeIndex = landing.sections.findIndex(
+                (s) => s.id === openSectionId,
+              );
+              const activeSection =
+                activeIndex >= 0 ? landing.sections[activeIndex] : null;
+              return (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-border bg-canvas p-3.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                      Select a section to fill or edit
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {SECTION_CATALOG.map(([value, label]) => {
+                        const existing = landing.sections.find(
+                          (s) => s.type === value,
+                        );
+                        const isSelected = activeSection?.type === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => {
+                              if (existing) {
+                                setOpenSectionId(existing.id);
+                              } else {
+                                const created = createEmptySection(value, event);
+                                patchLanding({
+                                  sections: [...landing.sections, created],
+                                });
+                                setOpenSectionId(created.id);
+                              }
+                            }}
+                            className={
+                              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors " +
+                              (isSelected
+                                ? "border-primary bg-primary text-white"
+                                : existing
+                                  ? "border-teal-300 bg-teal-50 text-primary hover:border-primary"
+                                  : "border-border bg-white text-ink hover:border-primary hover:bg-teal-50")
+                            }
+                          >
+                            <span>{existing ? label : `+ ${label}`}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {activeSection && (
+                    <div className="space-y-4 rounded-xl border-2 border-primary/30 bg-white p-4 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
+                            {activeSection.type}
+                          </span>
+                          <h3 className="text-sm font-semibold text-ink">
+                            {activeSection.title}
+                          </h3>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            onClick={() => {
+                              const extra = createEmptySection(
+                                activeSection.type,
+                                event,
+                              );
+                              patchLanding({
+                                sections: [...landing.sections, extra],
+                              });
+                              setOpenSectionId(extra.id);
+                            }}
+                          >
+                            + Add another
+                          </Button>
+                          <Button onClick={() => setOpenSectionId(null)}>
+                            Close
+                          </Button>
+                        </div>
+                      </div>
+
+                      <Input
+                        label="Section title"
+                        value={activeSection.title}
+                        maxLength={160}
+                        onChange={(e) => {
+                          const next = [...landing.sections];
+                          next[activeIndex] = {
+                            ...activeSection,
+                            title: e.target.value,
+                          };
+                          patchLanding({ sections: next });
+                        }}
+                      />
+
+                      <SectionItemsEditor
+                        eventId={eventId}
+                        section={activeSection}
+                        uploadingKey={uploadingKey}
+                        onUploadImage={uploadImage}
+                        onChangeSection={(updated) => {
+                          const next = [...landing.sections];
+                          next[activeIndex] = updated;
+                          patchLanding({ sections: next });
+                        }}
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                        <Button
                           onClick={() => {
-                            const created = createEmptySection(value, event);
                             patchLanding({
-                              sections: [...landing.sections, created],
+                              sections: landing.sections.filter(
+                                (item) => item.id !== activeSection.id,
+                              ),
                             });
-                            setNotice(`Added "${label}" section below.`);
+                            setOpenSectionId(null);
                           }}
-                          className="flex items-start justify-between gap-2 rounded-lg border border-border bg-white p-3 text-left transition-colors hover:border-primary hover:bg-teal-50/40"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-ink">+ {label}</p>
-                            <p className="mt-0.5 text-xs text-muted">{desc}</p>
-                          </div>
-                          {count > 0 && (
-                            <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                              {count} added
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                          Remove section
+                        </Button>
+                        <Button
+                          variant="primary"
+                          disabled={saving}
+                          onClick={() => saveChanges(true)}
+                        >
+                          {saving ? <Loading>Saving…</Loading> : "Save Section"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-border bg-white p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-ink">
+                          Page section order
+                        </p>
+                        <p className="text-xs text-muted">
+                          Use Up / Down to change the order shown on your page.
+                        </p>
+                      </div>
+                      {dirty && (
+                        <Button
+                          variant="primary"
+                          disabled={saving}
+                          onClick={() => saveChanges(false)}
+                        >
+                          {saving ? <Loading>Saving…</Loading> : "Save Order"}
+                        </Button>
+                      )}
+                    </div>
+
+                    {landing.sections.length === 0 ? (
+                      <p className="py-4 text-center text-sm text-muted">
+                        No sections added yet. Click any section button above to start.
+                      </p>
+                    ) : (
+                      <ol className="space-y-2">
+                        {landing.sections.map((section, idx) => (
+                          <li
+                            key={section.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-3 py-2"
+                          >
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="text-xs font-semibold text-muted">
+                                #{idx + 1}
+                              </span>
+                              <span className="truncate text-sm font-medium text-ink">
+                                {section.title}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <Button
+                                onClick={() => setOpenSectionId(section.id)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                disabled={idx === 0}
+                                aria-label={`Move ${section.title} up`}
+                                onClick={() => moveSection(idx, -1)}
+                              >
+                                Up
+                              </Button>
+                              <Button
+                                disabled={idx === landing.sections.length - 1}
+                                aria-label={`Move ${section.title} down`}
+                                onClick={() => moveSection(idx, 1)}
+                              >
+                                Down
+                              </Button>
+                              <Button
+                                aria-label={`Remove ${section.title}`}
+                                onClick={() => {
+                                  if (openSectionId === section.id) {
+                                    setOpenSectionId(null);
+                                  }
+                                  patchLanding({
+                                    sections: landing.sections.filter(
+                                      (item) => item.id !== section.id,
+                                    ),
+                                  });
+                                }}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <Button onClick={() => setTab("appearance")}>
+                      Next: Colors &amp; Font →
+                    </Button>
                   </div>
                 </div>
-
-                {landing.sections.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted">
-                    No sections configured. Click any section card above to add one.
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    {landing.sections.map((section, idx) => (
-                      <div
-                        key={section.id}
-                        className="space-y-3 rounded-xl border border-border p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-muted">
-                              #{idx + 1}
-                            </span>
-                            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-primary">
-                              {section.type}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button
-                              disabled={idx === 0}
-                              aria-label={`Move ${section.title} up`}
-                              onClick={() => moveSection(idx, -1)}
-                            >
-                              Move up
-                            </Button>
-                            <Button
-                              disabled={idx === landing.sections.length - 1}
-                              aria-label={`Move ${section.title} down`}
-                              onClick={() => moveSection(idx, 1)}
-                            >
-                              Move down
-                            </Button>
-                            <Button
-                              aria-label={`Remove ${section.title}`}
-                              onClick={() =>
-                                patchLanding({
-                                  sections: landing.sections.filter(
-                                    (item) => item.id !== section.id,
-                                  ),
-                                })
-                              }
-                            >
-                              Remove
-                            </Button>
-                          </div>
-                        </div>
-
-                        <Input
-                          label="Section title"
-                          value={section.title}
-                          maxLength={160}
-                          onChange={(e) => {
-                            const next = [...landing.sections];
-                            next[idx] = { ...section, title: e.target.value };
-                            patchLanding({ sections: next });
-                          }}
-                        />
-
-                        <SectionItemsEditor
-                          eventId={eventId}
-                          section={section}
-                          uploadingKey={uploadingKey}
-                          onUploadImage={uploadImage}
-                          onChangeSection={(updated) => {
-                            const next = [...landing.sections];
-                            next[idx] = updated;
-                            patchLanding({ sections: next });
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })()}
 
             {tab === "appearance" && (
               <div className="space-y-5">

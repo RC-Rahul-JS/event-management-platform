@@ -291,18 +291,20 @@ it("edits landing content, adds and reorders sections, customizes appearance, an
   });
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: /^Sections/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^2\. Sections/ }));
   fireEvent.click(screen.getByRole("button", { name: /\+ FAQs/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save Section" }));
+  expect(await screen.findByText("Landing page changes saved.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Move FAQs up" }));
 
-  fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+  fireEvent.click(screen.getByRole("button", { name: /^3\. Colors & Font/ }));
   fireEvent.change(screen.getByLabelText("Font family"), {
     target: { value: "serif" },
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
   expect(await screen.findByText("Landing page changes saved.")).toBeTruthy();
-  const savedPayload = put.mock.calls[0][1];
+  const savedPayload = put.mock.lastCall[1];
   expect(savedPayload.heading).toBe("Grand Spring Showcase");
   expect(savedPayload.theme_settings.font_family).toBe("serif");
   expect(savedPayload.sections[1].type).toBe("faq");
