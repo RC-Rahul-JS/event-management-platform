@@ -93,3 +93,10 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. All co
 - [x] All PDF bonuses implemented: extra gallery images & promo video URL, `Conference` & `Minimal` landing templates, drag-and-drop section ordering, private PDF/PNG/JPEG file upload fields (5 MB max), custom min/max length & number rules, downloadable PDF QR ticket (`ticket_pdf.py`), and registrations-over-time SVG chart.
 - [x] Individual original work documented clearly with setup, schema walkthrough, admin seeding CLI (`python -m app.create_admin`), `.env.example` templates (zero secrets committed), and explicit scope/policy assumptions in `README.md`.
 - [x] Final local verification complete (`ruff`, `pytest -v`, `eslint .`, `vitest`, `vite build`, live MySQL smoke checks). Ready for final deployment / push & 3–5 minute demo video before December 11, 2026 submission.
+
+## Final reviewer run
+
+- A real Chrome session registered an organization, saved a draft, edited the landing page FAQ, added a required College dropdown, configured a two-seat Student Pass, published, and registered an anonymous visitor. The organizer inspected the answers and downloaded a filtered CSV. Its contents and confirmation email delivery to a loopback SMTP sandbox were verified.
+- The 3:12 narrated and captioned walkthrough is included in docs/demo/EventFlow-demo.mp4. The browser used fictional demo records. No external email was sent.
+- Final automated checks: 34 backend tests and 19 frontend tests passed. Ruff, ESLint and the production build passed. Three non-failing backend dependency warnings remain.
+- Local reviewer accounts can be provisioned with app.reviewer_setup after applying the schema. No real passwords are published. A public app deployment is optional and is not included.
