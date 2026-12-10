@@ -7,31 +7,15 @@ const FONT_MAP = {
   mono: '"Cascadia Code", Consolas, ui-monospace, monospace',
 };
 
-const SHORT_NAV_LABELS = {
-  about: "About",
-  schedule: "Schedule",
-  speakers: "Speakers",
-  sponsors: "Sponsors",
-  venue: "Venue",
-  faq: "FAQs",
-  contact: "Contact",
-};
-
 const SECTION_EYEBROWS = {
   about: "About the event",
   schedule: "Event schedule",
   speakers: "Speakers & guests",
   sponsors: "Our sponsors",
   venue: "Venue details",
-  faq: "Frequently asked questions",
+  faq: "FAQs",
   contact: "Contact information",
 };
-
-const HIGHLIGHT_TONES = [
-  "bg-emerald-50 text-emerald-900 border-emerald-200/70",
-  "bg-indigo-50 text-indigo-900 border-indigo-200/70",
-  "bg-amber-50 text-amber-900 border-amber-200/70",
-];
 
 function formatTime(value) {
   return value ? value.slice(0, 5) : "";
@@ -42,14 +26,10 @@ export function mediaUrl(eventId, filename) {
   return `/api/events/${eventId}/landing-page/images/${filename}`;
 }
 
-function FaqAccordion({ items, primaryColor, compact }) {
+function FaqAccordion({ items, primaryColor }) {
   const [openId, setOpenId] = useState(items[0]?.id || null);
   if (items.length === 0) {
-    return (
-      <p className="text-sm text-slate-500">
-        No FAQ items configured yet.
-      </p>
-    );
+    return <p className="text-xs text-slate-500">No FAQ items configured yet.</p>;
   }
   return (
     <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
@@ -61,25 +41,19 @@ function FaqAccordion({ items, primaryColor, compact }) {
               type="button"
               aria-expanded={expanded}
               onClick={() => setOpenId(expanded ? null : faq.id)}
-              className={`flex w-full items-center justify-between gap-4 text-left font-semibold text-slate-900 transition-colors hover:bg-slate-50 ${
-                compact ? "px-4 py-3 text-sm" : "px-5 py-4 text-[15px]"
-              }`}
+              className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-900 hover:bg-slate-50 sm:text-sm"
             >
               <span>{faq.question}</span>
               <span
                 aria-hidden="true"
-                className="shrink-0 text-base font-bold"
+                className="shrink-0 text-sm font-bold"
                 style={{ color: primaryColor }}
               >
                 {expanded ? "−" : "+"}
               </span>
             </button>
             {expanded && (
-              <div
-                className={`border-t border-slate-100 whitespace-pre-line text-slate-600 ${
-                  compact ? "px-4 py-3 text-xs leading-5" : "px-5 py-3.5 text-[15px] leading-6"
-                }`}
-              >
+              <div className="border-t border-slate-100 px-3.5 py-2.5 whitespace-pre-line text-xs leading-5 text-slate-600">
                 {faq.answer}
               </div>
             )}
@@ -90,35 +64,42 @@ function FaqAccordion({ items, primaryColor, compact }) {
   );
 }
 
-function SectionHeading({ eyebrow, title, primaryColor, compact }) {
+function SectionHeading({ eyebrow, title, primaryColor }) {
   return (
-    <div className={compact ? "mb-4" : "mb-6"}>
-      <p
-        className="text-[11px] font-bold uppercase tracking-[0.14em]"
-        style={{ color: primaryColor }}
-      >
-        {eyebrow}
-      </p>
-      <h2
-        className={
-          compact
-            ? "mt-1 text-xl font-bold tracking-tight"
-            : "mt-1.5 text-[28px] font-bold leading-tight tracking-tight sm:text-[34px]"
-        }
-      >
-        {title}
-      </h2>
+    <div className="mb-3 flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className="h-5 w-1 rounded-full"
+        style={{ backgroundColor: primaryColor }}
+      />
+      <div className="min-w-0">
+        <p
+          className="text-[10px] font-bold uppercase tracking-[0.14em]"
+          style={{ color: primaryColor }}
+        >
+          {eyebrow}
+        </p>
+        <h2 className="text-lg font-bold leading-snug tracking-tight sm:text-xl">
+          {title}
+        </h2>
+      </div>
     </div>
   );
 }
 
-function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyle, compact }) {
+function RenderSection({ eventId, section, primaryColor, surfaceStyle }) {
   const data = section.data || {};
   const eyebrow = SECTION_EYEBROWS[section.type] || section.type;
+  const isWide =
+    section.type === "about" ||
+    section.type === "sponsors" ||
+    section.type === "speakers" ||
+    section.type === "schedule";
+
   const cardSurface =
     surfaceStyle === "tinted"
-      ? "rounded-2xl border border-slate-200/80 bg-slate-100/70"
-      : "rounded-2xl border border-slate-200/90 bg-white shadow-sm";
+      ? "rounded-xl border border-slate-200/80 bg-slate-100/75 p-4 sm:p-5"
+      : "rounded-xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5";
 
   const scheduleItems = (data.items || []).filter(
     (i) => i.time?.trim() || i.title?.trim(),
@@ -130,62 +111,27 @@ function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyl
   );
 
   if (section.type === "about") {
-    const hasHighlights = (highlights || []).length > 0;
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
-        <div
-          className={`grid items-start gap-8 ${
-            hasHighlights && !compact ? "lg:grid-cols-[1.1fr_1fr]" : ""
-          }`}
-        >
+      <section className={`${cardSurface} ${isWide ? "md:col-span-2" : ""}`}>
+        <div className={data.image ? "grid items-center gap-4 md:grid-cols-[1.3fr_0.7fr]" : ""}>
           <div>
             <SectionHeading
               eyebrow={eyebrow}
               title={section.title}
               primaryColor={primaryColor}
-              compact={compact}
             />
             {section.content && (
-              <p
-                className={`whitespace-pre-line opacity-85 ${
-                  compact ? "text-sm leading-6" : "text-[15px] leading-7 sm:text-base"
-                }`}
-              >
+              <p className="whitespace-pre-line text-sm leading-6 opacity-85">
                 {section.content}
               </p>
             )}
-            {data.image && (
-              <img
-                src={mediaUrl(eventId, data.image)}
-                alt={section.title}
-                className="mt-5 max-h-72 w-full rounded-2xl border border-slate-200 object-cover shadow-sm"
-              />
-            )}
           </div>
-
-          {hasHighlights && (
-            <div
-              className={`grid gap-3 ${
-                compact ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"
-              }`}
-            >
-              {highlights.map((item, idx) => (
-                <div
-                  key={`${idx}-${item}`}
-                  className={`rounded-2xl border p-4 shadow-sm ${
-                    HIGHLIGHT_TONES[idx % HIGHLIGHT_TONES.length]
-                  }`}
-                >
-                  <span
-                    className="inline-grid h-8 w-8 place-items-center rounded-lg text-white"
-                    style={{ backgroundColor: primaryColor }}
-                  >
-                    <Icon name="activity" size={15} />
-                  </span>
-                  <p className="mt-3 text-sm font-semibold leading-snug">{item}</p>
-                </div>
-              ))}
-            </div>
+          {data.image && (
+            <img
+              src={mediaUrl(eventId, data.image)}
+              alt={section.title}
+              className="max-h-44 w-full rounded-xl border border-slate-200 object-cover"
+            />
           )}
         </div>
       </section>
@@ -194,122 +140,98 @@ function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyl
 
   if (section.type === "schedule") {
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
+      <section className={`${cardSurface} md:col-span-2`}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
           primaryColor={primaryColor}
-          compact={compact}
         />
-        {section.content && (
-          <p className="mb-4 whitespace-pre-line text-[15px] leading-6 opacity-85">
-            {section.content}
+        {scheduleItems.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Add session timings and titles in the builder.
           </p>
+        ) : (
+          <ol
+            className="grid gap-3 border-l-2 pl-4 sm:grid-cols-2"
+            style={{ borderColor: primaryColor }}
+          >
+            {scheduleItems.map((item) => (
+              <li
+                key={item.id}
+                className="relative rounded-lg bg-slate-50/90 px-3 py-2.5 ring-1 ring-slate-200/70"
+              >
+                <span
+                  className="inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase text-white"
+                  style={{ backgroundColor: primaryColor }}
+                >
+                  {item.time || "TBA"}
+                </span>
+                <h3 className="mt-1 text-sm font-bold text-slate-900">
+                  {item.title || "Untitled session"}
+                </h3>
+                {item.description && (
+                  <p className="mt-0.5 text-xs leading-5 text-slate-600">
+                    {item.description}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
         )}
-        <div className={`${cardSurface} ${compact ? "p-4" : "p-6 sm:p-8"}`}>
-          {scheduleItems.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Add session timings and titles in the builder.
-            </p>
-          ) : (
-            <ol
-              className="space-y-5 border-l-2 pl-5"
-              style={{ borderColor: primaryColor }}
-            >
-              {scheduleItems.map((item) => (
-                <li key={item.id} className="relative">
-                  <span
-                    aria-hidden="true"
-                    className="absolute -left-[27px] top-1.5 h-3 w-3 rounded-full border-2 border-white"
-                    style={{ backgroundColor: primaryColor }}
-                  />
-                  <div className="grid gap-1 sm:grid-cols-[8.5rem_1fr] sm:items-baseline sm:gap-4">
-                    <span
-                      className="text-xs font-bold uppercase tracking-wide"
-                      style={{ color: primaryColor }}
-                    >
-                      {item.time || "TBA"}
-                    </span>
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900">
-                        {item.title || "Untitled session"}
-                      </h3>
-                      {item.description && (
-                        <p className="mt-1 text-sm leading-6 text-slate-600">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
       </section>
     );
   }
 
   if (section.type === "speakers") {
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
+      <section className={`${cardSurface} md:col-span-2`}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
           primaryColor={primaryColor}
-          compact={compact}
         />
-        {section.content && (
-          <p className="mb-4 whitespace-pre-line text-[15px] leading-6 opacity-85">
-            {section.content}
-          </p>
-        )}
         {speakerItems.length === 0 ? (
-          <div className={`${cardSurface} p-6 text-sm text-slate-500`}>
-            No speakers added yet.
-          </div>
+          <p className="text-xs text-slate-500">No speakers added yet.</p>
         ) : (
-          <div
-            className={`grid gap-5 ${
-              compact ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"
-            }`}
-          >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {speakerItems.map((speaker) => (
               <article
                 key={speaker.id}
-                className={`${cardSurface} overflow-hidden p-5 text-center`}
+                className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
               >
                 {speaker.photo ? (
                   <img
                     src={mediaUrl(eventId, speaker.photo)}
                     alt={speaker.name}
-                    className="mx-auto h-24 w-24 rounded-2xl border border-slate-200 object-cover"
+                    className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover"
                   />
                 ) : (
                   <div
                     aria-hidden="true"
-                    className="mx-auto grid h-24 w-24 place-items-center rounded-2xl text-xl font-bold text-white"
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-xs font-bold text-white"
                     style={{ backgroundColor: primaryColor }}
                   >
                     {speaker.name.slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <h3 className="mt-4 text-base font-bold text-slate-900">
-                  {speaker.name}
-                </h3>
-                {speaker.designation && (
-                  <p
-                    className="mt-0.5 text-xs font-semibold"
-                    style={{ color: primaryColor }}
-                  >
-                    {speaker.designation}
-                  </p>
-                )}
-                {speaker.description && (
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {speaker.description}
-                  </p>
-                )}
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {speaker.name}
+                  </h3>
+                  {speaker.designation && (
+                    <p
+                      className="text-xs font-semibold"
+                      style={{ color: primaryColor }}
+                    >
+                      {speaker.designation}
+                    </p>
+                  )}
+                  {speaker.description && (
+                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                      {speaker.description}
+                    </p>
+                  )}
+                </div>
               </article>
             ))}
           </div>
@@ -320,54 +242,45 @@ function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyl
 
   if (section.type === "sponsors") {
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
-        <div
-          className="rounded-2xl border border-slate-200/80 p-6 sm:p-8"
-          style={{ backgroundColor: `${primaryColor}10` }}
-        >
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-sm">
-              <p
-                className="text-[11px] font-bold uppercase tracking-[0.14em]"
-                style={{ color: primaryColor }}
-              >
-                {eyebrow}
-              </p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-[28px]">
-                {section.title}
-              </h2>
-              {section.content && (
-                <p className="mt-2 text-sm leading-6 opacity-80">
-                  {section.content}
-                </p>
-              )}
-            </div>
+      <section
+        className="rounded-xl border border-slate-200/80 p-4 sm:p-5 md:col-span-2"
+        style={{ backgroundColor: `${primaryColor}10` }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p
+              className="text-[10px] font-bold uppercase tracking-[0.14em]"
+              style={{ color: primaryColor }}
+            >
+              {eyebrow}
+            </p>
+            <h2 className="text-lg font-bold tracking-tight sm:text-xl">
+              {section.title}
+            </h2>
+          </div>
 
-            <div className="flex flex-1 flex-wrap items-center gap-3 lg:justify-end">
-              {sponsorItems.length === 0 ? (
-                <p className="text-sm text-slate-500">
-                  No sponsors added yet.
-                </p>
-              ) : (
-                sponsorItems.map((sponsor) => (
-                  <div
-                    key={sponsor.id}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm"
-                  >
-                    {sponsor.logo && (
-                      <img
-                        src={mediaUrl(eventId, sponsor.logo)}
-                        alt={`${sponsor.name} logo`}
-                        className="h-9 w-9 shrink-0 rounded object-contain"
-                      />
-                    )}
-                    <span className="text-sm font-bold text-slate-900">
-                      {sponsor.name}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {sponsorItems.length === 0 ? (
+              <p className="text-xs text-slate-500">No sponsors added yet.</p>
+            ) : (
+              sponsorItems.map((sponsor) => (
+                <div
+                  key={sponsor.id}
+                  className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2 shadow-sm"
+                >
+                  {sponsor.logo && (
+                    <img
+                      src={mediaUrl(eventId, sponsor.logo)}
+                      alt={`${sponsor.name} logo`}
+                      className="h-7 w-7 shrink-0 rounded object-contain"
+                    />
+                  )}
+                  <span className="text-xs font-bold text-slate-900 sm:text-sm">
+                    {sponsor.name}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </section>
@@ -376,68 +289,38 @@ function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyl
 
   if (section.type === "venue") {
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
+      <section className={cardSurface}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
           primaryColor={primaryColor}
-          compact={compact}
         />
-        <div className={`${cardSurface} p-6 sm:p-7`}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {data.venue_name && (
-              <div className="flex items-start gap-3">
-                <span
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  <Icon name="mapPin" size={16} />
-                </span>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Venue
-                  </p>
-                  <p className="mt-0.5 text-base font-bold text-slate-900">
-                    {data.venue_name}
-                  </p>
-                  {data.address && data.address !== data.venue_name && (
-                    <p className="mt-1 text-sm text-slate-600">{data.address}</p>
-                  )}
-                </div>
-              </div>
-            )}
-            {!data.venue_name && data.address && (
+        <div className="space-y-2 text-xs sm:text-sm">
+          {data.venue_name && (
+            <div className="flex items-start gap-2.5">
+              <Icon name="mapPin" size={16} className="mt-0.5 shrink-0 text-slate-500" />
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Address
-                </p>
-                <p className="mt-1 text-sm text-slate-700">{data.address}</p>
+                <p className="font-bold text-slate-900">{data.venue_name}</p>
+                {data.address && data.address !== data.venue_name && (
+                  <p className="text-xs text-slate-600">{data.address}</p>
+                )}
               </div>
-            )}
-            {data.location_details && (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Location details
-                </p>
-                <p className="mt-1 whitespace-pre-line text-sm leading-6 text-slate-600">
-                  {data.location_details}
-                </p>
-              </div>
-            )}
-            {data.online_details && (
-              <div className="flex items-start gap-3 sm:col-span-2">
-                <Icon name="globe" size={18} className="mt-0.5 shrink-0 text-slate-500" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Online participation
-                  </p>
-                  <p className="mt-0.5 break-words text-sm font-medium text-slate-800">
-                    {data.online_details}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
+          {!data.venue_name && data.address && (
+            <p className="text-slate-700">{data.address}</p>
+          )}
+          {data.location_details && (
+            <p className="whitespace-pre-line text-xs leading-5 text-slate-600">
+              {data.location_details}
+            </p>
+          )}
+          {data.online_details && (
+            <p className="flex items-start gap-2 break-words pt-1 text-xs font-medium text-slate-800">
+              <Icon name="globe" size={15} className="mt-0.5 shrink-0 text-slate-500" />
+              <span>{data.online_details}</span>
+            </p>
+          )}
         </div>
       </section>
     );
@@ -445,84 +328,48 @@ function RenderSection({ eventId, section, highlights, primaryColor, surfaceStyl
 
   if (section.type === "faq") {
     return (
-      <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
+      <section className={cardSurface}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
           primaryColor={primaryColor}
-          compact={compact}
         />
-        {section.content && (
-          <p className="mb-4 whitespace-pre-line text-[15px] leading-6 opacity-85">
-            {section.content}
-          </p>
-        )}
-        <FaqAccordion
-          items={faqItems}
-          primaryColor={primaryColor}
-          compact={compact}
-        />
+        <FaqAccordion items={faqItems} primaryColor={primaryColor} />
       </section>
     );
   }
 
   return (
-    <section id={`lp-sec-${section.id}`} className="scroll-mt-20">
+    <section className={cardSurface}>
       <SectionHeading
         eyebrow={eyebrow}
         title={section.title}
         primaryColor={primaryColor}
-        compact={compact}
       />
-      <div className={`${cardSurface} p-6 sm:p-7`}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {data.organizer_name && (
-            <div className="flex items-start gap-3">
-              <Icon name="building" size={18} className="mt-0.5 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Organizer
-                </p>
-                <p className="mt-0.5 text-sm font-bold text-slate-900">
-                  {data.organizer_name}
-                </p>
-              </div>
-            </div>
-          )}
-          {data.contact_email && (
-            <div className="flex items-start gap-3">
-              <Icon name="mail" size={18} className="mt-0.5 shrink-0 text-slate-500" />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Email
-                </p>
-                <p className="mt-0.5 break-all text-sm font-medium text-slate-900">
-                  {data.contact_email}
-                </p>
-              </div>
-            </div>
-          )}
-          {data.contact_phone && (
-            <div className="flex items-start gap-3">
-              <Icon name="phone" size={18} className="mt-0.5 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Phone
-                </p>
-                <p className="mt-0.5 text-sm font-medium text-slate-900">
-                  {data.contact_phone}
-                </p>
-              </div>
-            </div>
-          )}
-          {data.additional_info && (
-            <div className="border-t border-slate-200 pt-3 sm:col-span-3">
-              <p className="whitespace-pre-line text-sm leading-6 text-slate-600">
-                {data.additional_info}
-              </p>
-            </div>
-          )}
-        </div>
+      <div className="space-y-2 text-xs sm:text-sm">
+        {data.organizer_name && (
+          <p className="flex items-center gap-2 font-bold text-slate-900">
+            <Icon name="building" size={15} className="shrink-0 text-slate-500" />
+            <span>{data.organizer_name}</span>
+          </p>
+        )}
+        {data.contact_email && (
+          <p className="flex items-center gap-2 break-all text-slate-700">
+            <Icon name="mail" size={15} className="shrink-0 text-slate-500" />
+            <span>{data.contact_email}</span>
+          </p>
+        )}
+        {data.contact_phone && (
+          <p className="flex items-center gap-2 text-slate-700">
+            <Icon name="phone" size={15} className="shrink-0 text-slate-500" />
+            <span>{data.contact_phone}</span>
+          </p>
+        )}
+        {data.additional_info && (
+          <p className="whitespace-pre-line pt-1 text-xs leading-5 text-slate-600">
+            {data.additional_info}
+          </p>
+        )}
       </div>
     </section>
   );
@@ -545,34 +392,30 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
   const eventLogoSrc = event?.has_logo ? `/api/events/${event.id}/logo` : "";
   const isModern = landing.template === "modern";
   const sections = landing.sections || [];
-  const hasAbout = sections.some((s) => s.type === "about");
 
   const contactSection = sections.find((s) => s.type === "contact")?.data;
   const footerEmail = contactSection?.contact_email || event?.contact_email || "";
   const footerPhone = contactSection?.contact_phone || event?.contact_phone || "";
 
   const containerClass = compact
-    ? "mx-auto w-full px-4 sm:px-5"
-    : "mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8";
+    ? "mx-auto w-full px-4"
+    : "mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8";
 
   return (
     <div
-      className="w-full overflow-x-hidden"
+      className="relative isolate w-full overflow-x-hidden"
       style={{
         backgroundColor,
         color: textColor,
         fontFamily,
       }}
     >
-      {/* 1. Website Navigation Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      {/* Clean Minimal Top Bar (Brand + Register CTA only) */}
+      <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
         <div
-          className={`${containerClass} flex min-h-16 flex-wrap items-center justify-between gap-3 py-2`}
+          className={`${containerClass} flex min-h-14 items-center justify-between gap-3 py-2`}
         >
-          <a
-            href="#lp-hero"
-            className="flex min-w-0 items-center gap-2.5 text-slate-900"
-          >
+          <div className="flex min-w-0 items-center gap-2.5 text-slate-900">
             {eventLogoSrc ? (
               <img
                 src={eventLogoSrc}
@@ -588,37 +431,14 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
                 {(event?.name || landing.heading || "E").slice(0, 1).toUpperCase()}
               </span>
             )}
-            <span className="truncate text-base font-bold tracking-tight">
+            <span className="truncate text-sm font-bold tracking-tight sm:text-base">
               {event?.name || landing.heading}
             </span>
-          </a>
-
-          {!compact && (
-            <nav
-              aria-label="Event sections"
-              className="hidden items-center gap-1 md:flex"
-            >
-              <a
-                href="#lp-hero"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Home
-              </a>
-              {sections.map((sec) => (
-                <a
-                  key={sec.id}
-                  href={`#lp-sec-${sec.id}`}
-                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                >
-                  {SHORT_NAV_LABELS[sec.type] || sec.title}
-                </a>
-              ))}
-            </nav>
-          )}
+          </div>
 
           <a
             href="#lp-register"
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-sm sm:text-sm"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white shadow-sm"
             style={{ backgroundColor: primaryColor }}
           >
             Register Now →
@@ -626,12 +446,10 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
         </div>
       </header>
 
-      {/* 2. Hero Section */}
+      {/* Compact Attractive Hero Banner */}
       <section
         id="lp-hero"
-        className={`relative isolate flex items-center overflow-hidden bg-[#0B172A] text-white ${
-          compact ? "min-h-[260px]" : "min-h-[420px] lg:min-h-[490px]"
-        }`}
+        className="relative isolate overflow-hidden bg-[#0B172A] text-white"
       >
         {bannerSrc && !isModern && (
           <img
@@ -644,28 +462,32 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
           aria-hidden="true"
           className="absolute inset-0 -z-10"
           style={{
-            background: bannerSrc && !isModern
-              ? `linear-gradient(95deg, rgba(11,23,42,0.92) 0%, rgba(11,23,42,0.78) 55%, rgba(11,23,42,0.52) 100%), radial-gradient(circle at bottom left, ${primaryColor}55 0%, transparent 55%)`
-              : `radial-gradient(circle at top right, ${primaryColor}45 0%, transparent 55%), linear-gradient(135deg, #0B172A 0%, #0F2937 100%)`,
+            background:
+              bannerSrc && !isModern
+                ? `linear-gradient(95deg, rgba(11,23,42,0.92) 0%, rgba(11,23,42,0.75) 55%, rgba(11,23,42,0.48) 100%), radial-gradient(circle at bottom left, ${primaryColor}55 0%, transparent 55%)`
+                : `radial-gradient(circle at top right, ${primaryColor}55 0%, transparent 55%), linear-gradient(135deg, #0B172A 0%, #102A43 100%)`,
           }}
         />
 
         <div
           className={`${containerClass} ${
-            compact ? "py-8" : "py-12 md:py-16"
-          } grid items-center gap-8 ${
-            isModern && bannerSrc && !compact ? "lg:grid-cols-[1.15fr_0.85fr]" : ""
+            compact ? "py-6" : "py-8 sm:py-11"
+          } grid items-center gap-6 ${
+            isModern && bannerSrc && !compact ? "lg:grid-cols-[1.2fr_0.8fr]" : ""
           }`}
         >
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em]">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em]">
               {event?.category && (
-                <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-white"
+                  style={{ backgroundColor: primaryColor }}
+                >
                   {event.category}
                 </span>
               )}
               {event?.event_type && (
-                <span className="rounded-full border border-white/25 px-3 py-1 capitalize">
+                <span className="rounded-full border border-white/25 px-2.5 py-0.5 capitalize">
                   {event.event_type}
                 </span>
               )}
@@ -674,182 +496,135 @@ export function LandingPageRenderer({ event, landing, compact = false }) {
             <h1
               className={
                 compact
-                  ? "mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl"
-                  : "mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-[54px] lg:leading-[1.08]"
+                  ? "mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl"
+                  : "mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl"
               }
             >
               {landing.heading}
             </h1>
 
             {landing.subheading && (
-              <p
-                className={`mt-3 max-w-2xl text-slate-200 ${
-                  compact ? "text-sm" : "text-base sm:text-lg"
-                }`}
-              >
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-200 sm:text-base">
                 {landing.subheading}
               </p>
             )}
 
-            {!hasAbout && landing.description && (
-              <p className="mt-3 max-w-2xl whitespace-pre-line text-sm leading-6 text-slate-300">
+            {landing.description && (
+              <p className="mt-2.5 max-w-3xl whitespace-pre-line text-xs leading-5 text-slate-300 sm:text-sm sm:leading-6">
                 {landing.description}
               </p>
             )}
 
-            {event && (
-              <div
-                className={`mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-slate-100 ${
-                  compact ? "text-xs" : "text-sm"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Icon name="calendar" size={16} className="shrink-0 opacity-85" />
-                  <span>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5 text-xs text-slate-100">
+              {event && (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+                    <Icon name="calendar" size={14} />
                     {event.event_date} · {formatTime(event.start_time)}–
                     {formatTime(event.end_time)}
                   </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Icon
-                    name={event.event_type === "online" ? "globe" : "mapPin"}
-                    size={16}
-                    className="shrink-0 opacity-85"
-                  />
-                  <span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 backdrop-blur-sm">
+                    <Icon
+                      name={event.event_type === "online" ? "globe" : "mapPin"}
+                      size={14}
+                    />
                     {event.event_type === "online"
                       ? "Online Event"
                       : event.venue || "Venue announced"}
                   </span>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+                </>
+              )}
               <a
                 href="#lp-register"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-slate-950 shadow-sm transition-opacity hover:opacity-95"
+                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 font-bold text-slate-950 shadow-sm"
                 style={{ backgroundColor: "#2DD4BF" }}
               >
                 Register for Free →
               </a>
             </div>
+
+            {(landing.highlights || []).length > 0 && (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {landing.highlights.map((item, idx) => (
+                  <li
+                    key={`${idx}-${item}`}
+                    className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white"
+                  >
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {isModern && bannerSrc && (
             <img
               src={bannerSrc}
               alt={landing.heading || event?.name || "Event banner"}
-              className="h-56 w-full rounded-2xl border border-white/20 object-cover shadow-xl lg:h-72"
+              className="h-44 w-full rounded-xl border border-white/20 object-cover shadow-lg lg:h-56"
             />
           )}
         </div>
       </section>
 
-      {/* 3. Configured Event Sections in Organizer Order */}
+      {/* Compact Responsive Grid for All Configured Sections */}
       <main
         className={`${containerClass} ${
-          compact ? "space-y-8 py-7" : "space-y-12 py-12 md:space-y-14 md:py-14"
+          compact ? "py-5" : "py-6 sm:py-8"
         }`}
       >
-        {!hasAbout && (landing.highlights || []).length > 0 && (
-          <section aria-label="Event highlights">
-            <div className="grid gap-3 sm:grid-cols-3">
-              {landing.highlights.map((item, idx) => (
-                <div
-                  key={`${idx}-${item}`}
-                  className={`rounded-2xl border p-4 shadow-sm ${
-                    HIGHLIGHT_TONES[idx % HIGHLIGHT_TONES.length]
-                  }`}
-                >
-                  <p className="text-sm font-semibold">{item}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          {sections.map((section) => (
+            <RenderSection
+              key={section.id}
+              eventId={event?.id}
+              section={section}
+              primaryColor={primaryColor}
+              surfaceStyle={theme.surface_style}
+            />
+          ))}
 
-        {sections.map((section) => (
-          <RenderSection
-            key={section.id}
-            eventId={event?.id}
-            section={section}
-            highlights={landing.highlights}
-            primaryColor={primaryColor}
-            surfaceStyle={theme.surface_style}
-            compact={compact}
-          />
-        ))}
-
-        {/* 4. Registration CTA Section (Phase 04/05 integration point) */}
-        <section
-          id="lp-register"
-          aria-label="Registration preview"
-          className="scroll-mt-20 rounded-2xl p-6 text-white shadow-md sm:p-9"
-          style={{
-            background: `linear-gradient(115deg, #0B172A 0%, ${primaryColor} 100%)`,
-          }}
-        >
-          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
-            <div className="max-w-xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-200">
+          {/* Registration CTA Banner (Phase 04/05 integration point) */}
+          <section
+            id="lp-register"
+            aria-label="Registration preview"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl p-5 text-white shadow-sm md:col-span-2 sm:px-6"
+            style={{
+              background: `linear-gradient(115deg, #0B172A 0%, ${primaryColor} 100%)`,
+            }}
+          >
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-teal-200">
                 Tickets &amp; Registration
               </p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-[30px]">
-                Ready to be part of {landing.heading || event?.name || "this event"}?
+              <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+                Ready to join {landing.heading || event?.name || "this event"}?
               </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-200">
-                Registration form fields and free ticket categories will connect here once configured in Phases 04–05.
+              <p className="mt-1 text-xs text-slate-200">
+                Registration form fields and free ticket categories will connect here in upcoming phases.
               </p>
             </div>
             <button
               type="button"
               disabled
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-slate-900 opacity-90"
+              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-white px-4 text-xs font-bold text-slate-900 opacity-90 sm:text-sm"
             >
               Registration opens in Phase 05
             </button>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
-      {/* 5. Minimal Professional Footer */}
+      {/* Minimal Footer */}
       <footer className="bg-[#0B172A] text-slate-300">
         <div
-          className={`${containerClass} flex flex-col justify-between gap-4 py-7 sm:flex-row sm:items-center`}
+          className={`${containerClass} flex flex-wrap items-center justify-between gap-3 py-4 text-xs`}
         >
-          <div className="flex items-center gap-2.5 text-white">
-            <span
-              aria-hidden="true"
-              className="grid h-7 w-7 place-items-center rounded-md text-xs font-bold text-white"
-              style={{ backgroundColor: primaryColor }}
-            >
-              {(event?.name || landing.heading || "E").slice(0, 1).toUpperCase()}
-            </span>
-            <span className="text-sm font-bold">
-              {event?.name || landing.heading}
-            </span>
-          </div>
-
-          {!compact && sections.length > 0 && (
-            <nav aria-label="Footer sections" className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-              <a href="#lp-hero" className="hover:text-white">
-                Home
-              </a>
-              {sections.map((sec) => (
-                <a
-                  key={sec.id}
-                  href={`#lp-sec-${sec.id}`}
-                  className="hover:text-white"
-                >
-                  {SHORT_NAV_LABELS[sec.type] || sec.title}
-                </a>
-              ))}
-            </nav>
-          )}
-
+          <span className="font-bold text-white">
+            {event?.name || landing.heading}
+          </span>
           {(footerEmail || footerPhone) && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-slate-400">
               {footerEmail && <span>{footerEmail}</span>}
               {footerPhone && <span>{footerPhone}</span>}
             </div>

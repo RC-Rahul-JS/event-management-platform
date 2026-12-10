@@ -350,7 +350,7 @@ it("renders full-page owner draft preview with registration integration placehol
   expect(
     screen.getByRole("heading", { name: "Spring Showcase" }),
   ).toBeTruthy();
-  expect(screen.getByRole("navigation", { name: "Event sections" })).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: "Event sections" })).toBeNull();
   expect(screen.getByText("Registration opens in Phase 05")).toBeTruthy();
 
   // FAQ accordion expands second item on click
