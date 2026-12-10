@@ -764,6 +764,12 @@ export function LandingPageBuilder() {
               <Icon name="eye" size={15} />
               Preview
             </Link>
+            <Link
+              to={`/events/${eventId}/registration-form`}
+              className="btn btn-secondary"
+            >
+              Next: Registration Form
+            </Link>
             <Button
               variant="primary"
               disabled={saving}

@@ -72,7 +72,7 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
               ? "border-primary bg-teal-50 font-semibold text-primary"
               : target
                 ? "border-border bg-white text-ink hover:border-primary"
-                : "border-border bg-white text-muted");
+                : "cursor-not-allowed border-dashed border-border bg-slate-50 text-muted opacity-70");
           return (
             <li key={step} aria-current={active ? "step" : undefined}>
               {target ? (
@@ -94,6 +94,11 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
           );
         })}
       </ol>
+      {!eventId && (
+        <p className="mt-2 text-xs text-muted">
+          Save Step 1 (Event Details) first to unlock Steps 2–5 (Landing Page, Registration Form, Tickets, Publish).
+        </p>
+      )}
     </nav>
   );
 }
@@ -442,7 +447,7 @@ export function EventsList() {
                       to={`/events/${ev.id}/registration-form`}
                       className="btn btn-secondary"
                     >
-                      Form
+                      Registration Form
                     </Link>
                     <Link
                       to={`/events/${ev.id}/tickets`}
@@ -855,7 +860,7 @@ export function EventForm() {
           </Link>
         }
       >
-        Complete step 1 (Event Details). New events are saved as drafts until publishing is enabled.
+        Complete Step 1 (Event Details). After saving as draft, Steps 2–5 (Landing Page, Registration Form, Tickets, Publish) unlock for your event.
       </PageHeading>
 
       <WorkflowSteps activeStep={1} eventId={eventId} />

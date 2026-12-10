@@ -190,6 +190,9 @@ export function RegistrationFormBuilder() {
               <Icon name="eye" size={15} />
               Page Preview
             </Link>
+            <Link to={`/events/${eventId}/tickets`} className="btn btn-secondary">
+              Next: Tickets
+            </Link>
             <Button variant="primary" disabled={saving} onClick={saveForm}>
               {saving ? <Loading>Saving…</Loading> : "Save Form"}
             </Button>
