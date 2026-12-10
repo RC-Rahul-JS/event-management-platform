@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Button } from "./components/Button";
 import { Input, Textarea } from "./components/FormFields";
 import { Icon } from "./components/Icon";
@@ -1316,7 +1316,7 @@ export function LandingPageBuilder() {
             <span>Live preview</span>
             <span>{theme.font_family} · {landing.template}</span>
           </div>
-          <LandingPageRenderer event={event} landing={landing} />
+          <LandingPageRenderer event={event} landing={landing} compact />
         </div>
       </div>
     </>
@@ -1326,6 +1326,7 @@ export function LandingPageBuilder() {
 export function LandingPagePreview() {
   const { eventId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const [data, setData] = useState(() => {
     if (location.state?.landing && location.state?.event) {
       return {
@@ -1351,34 +1352,41 @@ export function LandingPagePreview() {
     }
     return null;
   });
-  const [loading, setLoading] = useState(!data);
+  const hasInitial = useRef(Boolean(data));
+  const [loading, setLoading] = useState(!hasInitial.current);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (data) return;
     let active = true;
-    setLoading(true);
+    if (!hasInitial.current) setLoading(true);
     api
       .get(`/events/${eventId}/landing-page`)
       .then(({ data: res }) => {
         if (!active) return;
-        setData({
-          event: res.event,
-          landing: {
-            template: res.template,
-            heading: res.heading,
-            subheading: res.subheading,
-            description: res.description,
-            highlights: res.highlights || [],
-            banner: res.banner,
-            theme_settings: res.theme_settings,
-            sections: res.sections || [],
-          },
-          unsaved: false,
-        });
+        setData((prev) =>
+          prev?.unsaved
+            ? { ...prev, event: res.event }
+            : {
+                event: res.event,
+                landing: {
+                  template: res.template,
+                  heading: res.heading,
+                  subheading: res.subheading,
+                  description: res.description,
+                  highlights: res.highlights || [],
+                  banner: res.banner,
+                  theme_settings: res.theme_settings,
+                  sections: res.sections || [],
+                },
+                unsaved: false,
+              },
+        );
       })
       .catch((err) => {
-        if (active) {
+        if (!active) return;
+        if (err.response?.status === 401) {
+          navigate("/login", { replace: true });
+        } else {
           setError(
             err.response?.data?.error?.message ||
               "Unable to load draft preview.",
@@ -1391,51 +1399,63 @@ export function LandingPagePreview() {
     return () => {
       active = false;
     };
-  }, [eventId, data]);
+  }, [eventId, navigate]);
 
-  if (loading) {
+  if (loading && !data) {
     return (
-      <Card className="p-6">
-        <Loading>Loading full-page preview…</Loading>
-      </Card>
+      <div className="mx-auto max-w-2xl p-8">
+        <Card className="p-6">
+          <Loading>Loading full-page preview…</Loading>
+        </Card>
+      </div>
     );
   }
 
   if (error || !data) {
     return (
-      <Card className="p-6">
-        <ErrorMessage>{error || "Preview unavailable."}</ErrorMessage>
-        <Link to={`/events/${eventId}/landing-page`} className="btn btn-secondary">
-          Back to builder
-        </Link>
-      </Card>
+      <div className="mx-auto max-w-2xl p-8">
+        <Card className="p-6">
+          <ErrorMessage>{error || "Preview unavailable."}</ErrorMessage>
+          <Link to={`/events/${eventId}/landing-page`} className="btn btn-secondary">
+            Back to builder
+          </Link>
+        </Card>
+      </div>
     );
   }
 
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-primary">
-            Owner Draft Preview
-          </span>
-          {data.unsaved && (
-            <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
-              Showing unsaved edits
+    <div className="min-h-screen">
+      <div className="border-b border-border bg-slate-900 px-4 py-2.5 text-white sm:px-6">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-200">
+              Owner Draft Preview
             </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/events/${eventId}`} className="btn btn-secondary">
-            Event details
-          </Link>
-          <Link to={`/events/${eventId}/landing-page`} className="btn btn-primary">
-            Back to builder
-          </Link>
+            {data.unsaved && (
+              <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs font-medium text-amber-200">
+                Showing unsaved edits
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to={`/events/${eventId}`}
+              className="rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+            >
+              Event details
+            </Link>
+            <Link
+              to={`/events/${eventId}/landing-page`}
+              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500"
+            >
+              Back to builder
+            </Link>
+          </div>
         </div>
       </div>
 
       <LandingPageRenderer event={data.event} landing={data.landing} />
-    </>
+    </div>
   );
 }

@@ -318,16 +318,45 @@ it("edits landing content, adds and reorders sections, customizes appearance, an
 
 it("renders full-page owner draft preview with registration integration placeholder", async () => {
   sessionStorage.clear();
+  const previewLanding = {
+    ...sampleLanding,
+    saved: true,
+    sections: [
+      ...sampleLanding.sections,
+      {
+        id: "faq-1",
+        type: "faq",
+        title: "FAQs",
+        content: "",
+        data: {
+          items: [
+            { id: "q1", question: "Is entry free?", answer: "Yes, entry is free." },
+            { id: "q2", question: "Where to check in?", answer: "At the main gate." },
+          ],
+        },
+      },
+    ],
+  };
   vi.spyOn(api, "get").mockImplementation(async (path) => {
     if (path === "/auth/me") return { data: sampleOrg };
     if (path === "/events/11/landing-page") {
-      return { data: { ...sampleLanding, saved: true } };
+      return { data: previewLanding };
     }
     return { data: {} };
   });
 
   visit("/events/11/preview");
   expect(await screen.findByText("Owner Draft Preview")).toBeTruthy();
-  expect(screen.getByText("Spring Showcase")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Spring Showcase" }),
+  ).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Event sections" })).toBeTruthy();
   expect(screen.getByText("Registration opens in Phase 05")).toBeTruthy();
+
+  // FAQ accordion expands second item on click
+  const q2Btn = screen.getByRole("button", { name: /Where to check in\?/ });
+  expect(q2Btn.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(q2Btn);
+  expect(q2Btn.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("At the main gate.")).toBeTruthy();
 });

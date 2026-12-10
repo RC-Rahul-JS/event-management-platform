@@ -92,9 +92,9 @@ export function App() {
           <Route path="events/:eventId" element={<EventDetails />} />
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
           <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
-          <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
           <Route path="status" element={<Status />} />
         </Route>
+          <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
           <Route path="login" element={<AccountForm key="login" />} />
           <Route path="register" element={<AccountForm key="register" register />} />
           <Route
