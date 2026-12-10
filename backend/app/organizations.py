@@ -1,4 +1,3 @@
-import re
 from typing import Annotated
 
 from argon2 import PasswordHasher
@@ -11,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db import get_engine
 from app.logos import save_logo
 from app.models import Organization
+from app.validation import validate_phone
 
 router = APIRouter(prefix="/api/auth", tags=["organizations"])
 hasher = PasswordHasher()
@@ -45,14 +45,10 @@ def register(
     logo: UploadFile,
 ):
     email = email.lower()
-    name, phone, description = name.strip(), phone.strip(), description.strip()
+    name, description = name.strip(), description.strip()
     if not name or not description:
         raise HTTPException(422, "Organization name and description are required.")
-    if (
-        not re.fullmatch(r"\+?[0-9() .-]+", phone)
-        or not 7 <= sum(c.isdigit() for c in phone) <= 15
-    ):
-        raise HTTPException(422, "Enter a phone number with 7 to 15 digits.")
+    phone = validate_phone(phone)
     if db.scalar(select(Organization.id).where(Organization.email == email)):
         raise HTTPException(409, "This email is already registered.")
     password_hash = hasher.hash(password)

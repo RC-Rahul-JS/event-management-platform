@@ -1,0 +1,359 @@
+from datetime import date, datetime, time
+from pathlib import Path
+from typing import Annotated, Literal
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import select
+
+from app import logos
+from app.auth import Current
+from app.models import Event
+from app.organizations import Database
+from app.validation import validate_phone
+
+router = APIRouter(prefix="/api", tags=["events"])
+
+
+class EventOut(BaseModel):
+    id: int
+    organization_id: int
+    name: str
+    description: str
+    category: str
+    event_date: date
+    start_time: time
+    end_time: time
+    event_type: str
+    venue: str | None
+    online_event_url: str | None
+    organizer_name: str
+    contact_email: str
+    contact_phone: str
+    has_banner: bool
+    has_logo: bool
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+def event_to_out(event: Event) -> EventOut:
+    return EventOut(
+        id=event.id,
+        organization_id=event.organization_id,
+        name=event.name,
+        description=event.description,
+        category=event.category,
+        event_date=event.event_date,
+        start_time=event.start_time,
+        end_time=event.end_time,
+        event_type=event.event_type,
+        venue=event.venue,
+        online_event_url=event.online_event_url,
+        organizer_name=event.organizer_name,
+        contact_email=event.contact_email,
+        contact_phone=event.contact_phone,
+        has_banner=bool(event.banner),
+        has_logo=bool(event.logo),
+        status=event.status,
+        created_at=event.created_at,
+        updated_at=event.updated_at,
+    )
+
+
+def is_upcoming(event: Event, now: datetime) -> bool:
+    return datetime.combine(event.event_date, event.end_time) >= now
+
+
+def require_owned_event(db: Database, org_id: int, event_id: int) -> Event:
+    event = db.scalar(
+        select(Event).where(Event.id == event_id, Event.organization_id == org_id)
+    )
+    if not event:
+        raise HTTPException(404, "Event not found.")
+    return event
+
+
+def has_upload(upload: UploadFile | None) -> bool:
+    if upload is None or not upload.filename:
+        return False
+    pos = upload.file.tell()
+    chunk = upload.file.read(1)
+    upload.file.seek(pos)
+    return bool(chunk)
+
+
+def validate_http_url(value: str | None, required: bool) -> str | None:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        if required:
+            raise HTTPException(422, "Online event URL is required for online events.")
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(422, "Enter a valid URL starting with http:// or https://.")
+    return cleaned
+
+
+def validate_event_fields(
+    name: str,
+    description: str,
+    category: str,
+    event_date: date,
+    start_time: time,
+    end_time: time,
+    event_type: str,
+    venue: str | None,
+    online_event_url: str | None,
+    organizer_name: str,
+    contact_email: str,
+    contact_phone: str,
+) -> dict:
+    clean_name = name.strip()
+    clean_description = description.strip()
+    clean_category = category.strip()
+    clean_organizer = organizer_name.strip()
+    clean_type = event_type.strip().lower()
+    clean_venue = (venue or "").strip() or None
+    if not clean_name or not clean_description or not clean_category:
+        raise HTTPException(422, "Event name, category, and description are required.")
+    if not clean_organizer:
+        raise HTTPException(422, "Organizer name is required.")
+    if clean_type not in {"online", "offline"}:
+        raise HTTPException(422, "Event type must be online or offline.")
+    if end_time <= start_time:
+        raise HTTPException(422, "End time must be after start time.")
+    if clean_type == "offline" and not clean_venue:
+        raise HTTPException(422, "Venue is required for offline events.")
+    clean_url = validate_http_url(online_event_url, required=(clean_type == "online"))
+    return {
+        "name": clean_name,
+        "description": clean_description,
+        "category": clean_category,
+        "event_date": event_date,
+        "start_time": start_time,
+        "end_time": end_time,
+        "event_type": clean_type,
+        "venue": clean_venue,
+        "online_event_url": clean_url,
+        "organizer_name": clean_organizer,
+        "contact_email": contact_email.strip().lower(),
+        "contact_phone": validate_phone(contact_phone),
+    }
+
+
+def save_optional_media(
+    banner: UploadFile | None, logo: UploadFile | None
+) -> tuple[Path | None, Path | None]:
+    banner_path: Path | None = None
+    logo_path: Path | None = None
+    try:
+        if has_upload(banner):
+            banner_path = logos.save_event_image(banner, "banner")
+        if has_upload(logo):
+            logo_path = logos.save_event_image(logo, "logo")
+    except Exception:
+        if banner_path:
+            banner_path.unlink(missing_ok=True)
+        raise
+    return banner_path, logo_path
+
+
+def remove_media_file(filename: str | None) -> None:
+    if filename:
+        (logos.EVENT_MEDIA_DIR / filename).unlink(missing_ok=True)
+
+
+@router.get("/events", response_model=list[EventOut])
+def list_events(
+    org: Current,
+    db: Database,
+    search: Annotated[str, Query(max_length=120)] = "",
+    status: Annotated[
+        Literal["all", "draft", "published", "closed", "cancelled"], Query()
+    ] = "all",
+    scope: Annotated[Literal["all", "upcoming", "past"], Query()] = "all",
+):
+    query = select(Event).where(Event.organization_id == org.id)
+    if status != "all":
+        query = query.where(Event.status == status)
+    events = db.scalars(
+        query.order_by(
+            Event.event_date.desc(), Event.start_time.desc(), Event.id.desc()
+        )
+    ).all()
+    now = datetime.now()
+    if scope == "upcoming":
+        events = sorted(
+            (ev for ev in events if is_upcoming(ev, now)),
+            key=lambda ev: (ev.event_date, ev.start_time, ev.id),
+        )
+    elif scope == "past":
+        events = [ev for ev in events if not is_upcoming(ev, now)]
+    term = search.strip().lower()
+    if term:
+        events = [
+            ev
+            for ev in events
+            if term in ev.name.lower()
+            or term in ev.category.lower()
+            or (ev.venue and term in ev.venue.lower())
+        ]
+    return [event_to_out(ev) for ev in events]
+
+
+@router.post("/events", response_model=EventOut, status_code=201)
+def create_event(
+    org: Current,
+    db: Database,
+    name: Annotated[str, Form(max_length=160)],
+    description: Annotated[str, Form(max_length=4000)],
+    category: Annotated[str, Form(max_length=80)],
+    event_date: Annotated[date, Form()],
+    start_time: Annotated[time, Form()],
+    end_time: Annotated[time, Form()],
+    event_type: Annotated[str, Form(max_length=16)],
+    organizer_name: Annotated[str, Form(max_length=120)],
+    contact_email: Annotated[EmailStr, Form(max_length=254)],
+    contact_phone: Annotated[str, Form(max_length=32)],
+    venue: Annotated[str | None, Form(max_length=255)] = None,
+    online_event_url: Annotated[str | None, Form(max_length=500)] = None,
+    banner: Annotated[UploadFile | None, File()] = None,
+    logo: Annotated[UploadFile | None, File()] = None,
+):
+    fields = validate_event_fields(
+        name,
+        description,
+        category,
+        event_date,
+        start_time,
+        end_time,
+        event_type,
+        venue,
+        online_event_url,
+        organizer_name,
+        contact_email,
+        contact_phone,
+    )
+    banner_path, logo_path = save_optional_media(banner, logo)
+    event = Event(
+        organization_id=org.id,
+        banner=banner_path.name if banner_path else None,
+        logo=logo_path.name if logo_path else None,
+        status="draft",
+        **fields,
+    )
+    try:
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+    except Exception:
+        db.rollback()
+        if banner_path:
+            banner_path.unlink(missing_ok=True)
+        if logo_path:
+            logo_path.unlink(missing_ok=True)
+        raise
+    return event_to_out(event)
+
+
+@router.get("/events/{event_id}", response_model=EventOut)
+def get_event(event_id: int, org: Current, db: Database):
+    return event_to_out(require_owned_event(db, org.id, event_id))
+
+
+@router.put("/events/{event_id}", response_model=EventOut)
+def update_event(
+    event_id: int,
+    org: Current,
+    db: Database,
+    name: Annotated[str, Form(max_length=160)],
+    description: Annotated[str, Form(max_length=4000)],
+    category: Annotated[str, Form(max_length=80)],
+    event_date: Annotated[date, Form()],
+    start_time: Annotated[time, Form()],
+    end_time: Annotated[time, Form()],
+    event_type: Annotated[str, Form(max_length=16)],
+    organizer_name: Annotated[str, Form(max_length=120)],
+    contact_email: Annotated[EmailStr, Form(max_length=254)],
+    contact_phone: Annotated[str, Form(max_length=32)],
+    venue: Annotated[str | None, Form(max_length=255)] = None,
+    online_event_url: Annotated[str | None, Form(max_length=500)] = None,
+    remove_banner: Annotated[bool, Form()] = False,
+    remove_logo: Annotated[bool, Form()] = False,
+    banner: Annotated[UploadFile | None, File()] = None,
+    logo: Annotated[UploadFile | None, File()] = None,
+):
+    event = require_owned_event(db, org.id, event_id)
+    fields = validate_event_fields(
+        name,
+        description,
+        category,
+        event_date,
+        start_time,
+        end_time,
+        event_type,
+        venue,
+        online_event_url,
+        organizer_name,
+        contact_email,
+        contact_phone,
+    )
+    new_banner, new_logo = save_optional_media(banner, logo)
+    old_banner = event.banner
+    old_logo = event.logo
+    for key, value in fields.items():
+        setattr(event, key, value)
+    if new_banner:
+        event.banner = new_banner.name
+    elif remove_banner:
+        event.banner = None
+    if new_logo:
+        event.logo = new_logo.name
+    elif remove_logo:
+        event.logo = None
+    try:
+        db.commit()
+        db.refresh(event)
+    except Exception:
+        db.rollback()
+        if new_banner:
+            new_banner.unlink(missing_ok=True)
+        if new_logo:
+            new_logo.unlink(missing_ok=True)
+        raise
+    if (new_banner or remove_banner) and old_banner:
+        remove_media_file(old_banner)
+    if (new_logo or remove_logo) and old_logo:
+        remove_media_file(old_logo)
+    return event_to_out(event)
+
+
+@router.delete("/events/{event_id}", status_code=204)
+def delete_event(event_id: int, org: Current, db: Database):
+    event = require_owned_event(db, org.id, event_id)
+    banner_name = event.banner
+    logo_name = event.logo
+    db.delete(event)
+    db.commit()
+    remove_media_file(banner_name)
+    remove_media_file(logo_name)
+
+
+@router.get("/events/{event_id}/{kind}")
+def get_event_media(
+    event_id: int,
+    kind: Literal["banner", "logo"],
+    org: Current,
+    db: Database,
+):
+    event = require_owned_event(db, org.id, event_id)
+    filename = event.banner if kind == "banner" else event.logo
+    if not filename:
+        raise HTTPException(404, f"Event {kind} unavailable.")
+    path = logos.EVENT_MEDIA_DIR / filename
+    if not path.is_file():
+        raise HTTPException(404, f"Event {kind} unavailable.")
+    return FileResponse(path, media_type="image/png")
