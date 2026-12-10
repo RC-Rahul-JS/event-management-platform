@@ -47,27 +47,43 @@ function formatTime(value) {
   return value ? value.slice(0, 5) : "";
 }
 
-function WorkflowSteps() {
+export function WorkflowSteps({ activeStep = 1, eventId = null }) {
   return (
     <nav aria-label="Event setup steps" className="mb-5">
       <ol className="grid gap-2 sm:grid-cols-5">
         {WORKFLOW_STEPS.map((step, idx) => {
-          const active = idx === 0;
+          const stepNumber = idx + 1;
+          const active = stepNumber === activeStep;
+          const target =
+            eventId && stepNumber === 1
+              ? `/events/${eventId}/edit`
+              : eventId && stepNumber === 2
+                ? `/events/${eventId}/landing-page`
+                : null;
+          const cardClass =
+            "block rounded-lg border px-3 py-2.5 text-xs " +
+            (active
+              ? "border-primary bg-teal-50 font-semibold text-primary"
+              : target
+                ? "border-border bg-white text-ink hover:border-primary"
+                : "border-border bg-white text-muted");
           return (
-            <li
-              key={step}
-              aria-current={active ? "step" : undefined}
-              className={
-                "rounded-lg border px-3 py-2.5 text-xs " +
-                (active
-                  ? "border-primary bg-teal-50 font-semibold text-primary"
-                  : "border-border bg-white text-muted")
-              }
-            >
-              <span className="block text-[10px] uppercase tracking-wider">
-                Step {idx + 1}
-              </span>
-              <span className="mt-0.5 block">{step}</span>
+            <li key={step} aria-current={active ? "step" : undefined}>
+              {target ? (
+                <Link to={target} className={cardClass}>
+                  <span className="block text-[10px] uppercase tracking-wider">
+                    Step {stepNumber}
+                  </span>
+                  <span className="mt-0.5 block">{step}</span>
+                </Link>
+              ) : (
+                <div className={cardClass}>
+                  <span className="block text-[10px] uppercase tracking-wider">
+                    Step {stepNumber}
+                  </span>
+                  <span className="mt-0.5 block">{step}</span>
+                </div>
+              )}
             </li>
           );
         })}
@@ -410,6 +426,12 @@ export function EventsList() {
                     <Link to={`/events/${ev.id}`} className="btn btn-secondary">
                       View
                     </Link>
+                    <Link
+                      to={`/events/${ev.id}/landing-page`}
+                      className="btn btn-secondary"
+                    >
+                      Landing page
+                    </Link>
                     <Link to={`/events/${ev.id}/edit`} className="btn btn-secondary">
                       <Icon name="edit" size={15} />
                       Edit
@@ -508,7 +530,10 @@ export function EventDetails() {
             <Link to="/events" className="btn btn-secondary">
               Back to events
             </Link>
-            <Link to={`/events/${event.id}/edit`} className="btn btn-primary">
+            <Link to={`/events/${event.id}/landing-page`} className="btn btn-primary">
+              Landing page builder
+            </Link>
+            <Link to={`/events/${event.id}/edit`} className="btn btn-secondary">
               <Icon name="edit" size={15} />
               Edit event
             </Link>
@@ -519,10 +544,10 @@ export function EventDetails() {
           </div>
         }
       >
-        Event details are saved. Remaining setup steps will unlock in subsequent phases.
+        Event details are saved. Customize the event landing page or continue editing details.
       </PageHeading>
 
-      <WorkflowSteps />
+      <WorkflowSteps activeStep={1} eventId={event.id} />
 
       <Card className="overflow-hidden">
         {event.has_banner && (
@@ -800,7 +825,7 @@ export function EventForm() {
         Complete step 1 (Event Details). New events are saved as drafts until publishing is enabled.
       </PageHeading>
 
-      <WorkflowSteps />
+      <WorkflowSteps activeStep={1} eventId={eventId} />
 
       <Card className="p-5 sm:p-8">
         <form className="grid gap-6" onSubmit={submit}>

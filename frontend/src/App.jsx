@@ -8,6 +8,7 @@ import { Dashboard } from "./components/Dashboard";
 import { PageHeading } from "./components/UI";
 import { AccountForm } from "./OrganizationPages";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
+import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
 
 export function ServiceCard({ name, path, expected }) {
   const [message, setMessage] = useState("");
@@ -90,6 +91,8 @@ export function App() {
           <Route path="events/new" element={<EventForm key="create" />} />
           <Route path="events/:eventId" element={<EventDetails />} />
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
+          <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
+          <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
           <Route path="status" element={<Status />} />
         </Route>
           <Route path="login" element={<AccountForm key="login" />} />

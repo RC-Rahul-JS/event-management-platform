@@ -15,6 +15,8 @@ function pageTitle(pathname) {
   if (pathname === "/status") return "System status";
   if (pathname === "/events/new") return "Create event";
   if (pathname === "/events") return "My events";
+  if (/^\/events\/\d+\/landing-page$/.test(pathname)) return "Landing page builder";
+  if (/^\/events\/\d+\/preview$/.test(pathname)) return "Landing page preview";
   if (/^\/events\/\d+\/edit$/.test(pathname)) return "Edit event";
   if (/^\/events\/\d+$/.test(pathname)) return "Event details";
   return "Dashboard";
