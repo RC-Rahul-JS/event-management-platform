@@ -4,7 +4,7 @@ import { Button } from "./components/Button";
 import { Input } from "./components/FormFields";
 import { Icon } from "./components/Icon";
 import { Card, EmptyState, ErrorMessage, Loading, PageHeading } from "./components/UI";
-import { WorkflowSteps } from "./EventPages";
+import { EventStepFooter, WorkflowSteps } from "./EventPages";
 import { api } from "./lib/api";
 
 function toDateTimeLocal(value) {
@@ -208,6 +208,9 @@ export function TicketsPage() {
         title="Tickets and Capacity"
         action={
           <div className="flex flex-wrap gap-2">
+            <Link to={`/events/${eventId}/registration-form`} className="btn btn-secondary">
+              ← Registration Form
+            </Link>
             <Link to={`/events/${eventId}/publish`} className="btn btn-secondary">
               Next: Publish
             </Link>
@@ -464,6 +467,14 @@ export function TicketsPage() {
           )}
         </Card>
       </div>
+
+      <EventStepFooter
+        eventId={eventId}
+        prevTo={`/events/${eventId}/registration-form`}
+        prevLabel="Previous: Registration Form"
+        nextTo={`/events/${eventId}/publish`}
+        nextLabel="Next: Publish"
+      />
     </>
   );
 }

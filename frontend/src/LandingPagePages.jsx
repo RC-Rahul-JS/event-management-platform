@@ -5,7 +5,7 @@ import { Input, Textarea } from "./components/FormFields";
 import { Icon } from "./components/Icon";
 import { LandingPageRenderer, mediaUrl } from "./components/LandingPageRenderer";
 import { Card, ErrorMessage, Loading, PageHeading } from "./components/UI";
-import { WorkflowSteps } from "./EventPages";
+import { EventStepFooter, WorkflowSteps } from "./EventPages";
 import { api } from "./lib/api";
 
 const SECTION_CATALOG = [
@@ -702,6 +702,16 @@ export function LandingPageBuilder() {
     }, 0);
   }
 
+  useEffect(() => {
+    if (!dirty) return;
+    function onBeforeUnload(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
   async function saveChanges(closeEditor = false) {
     if (!landing.heading.trim() || !landing.description.trim()) {
       setError("Main page heading and event description are required.");
@@ -777,6 +787,17 @@ export function LandingPageBuilder() {
               </span>
             )}
             <Link
+              to={`/events/${eventId}/edit`}
+              onClick={(e) => {
+                if (dirty && !window.confirm("You have unsaved changes. Leave this step without saving?")) {
+                  e.preventDefault();
+                }
+              }}
+              className="btn btn-secondary"
+            >
+              ← Event Details
+            </Link>
+            <Link
               to={`/events/${eventId}/preview`}
               state={{ event, landing, dirty }}
               className="btn btn-secondary"
@@ -803,7 +824,7 @@ export function LandingPageBuilder() {
         Customize your event page content, sections and appearance without code.
       </PageHeading>
 
-      <WorkflowSteps activeStep={2} eventId={eventId} />
+      <WorkflowSteps activeStep={2} eventId={eventId} dirty={dirty} />
 
       {notice && (
         <p
@@ -1456,6 +1477,15 @@ export function LandingPageBuilder() {
           />
         </div>
       </div>
+
+      <EventStepFooter
+        eventId={eventId}
+        prevTo={`/events/${eventId}/edit`}
+        prevLabel="Previous: Event Details"
+        nextTo={`/events/${eventId}/registration-form`}
+        nextLabel="Next: Registration Form"
+        dirty={dirty}
+      />
     </>
   );
 }

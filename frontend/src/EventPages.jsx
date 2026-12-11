@@ -47,7 +47,13 @@ function formatTime(value) {
   return value ? value.slice(0, 5) : "";
 }
 
-export function WorkflowSteps({ activeStep = 1, eventId = null }) {
+export function WorkflowSteps({ activeStep = 1, eventId = null, dirty = false }) {
+  function confirmLeave(e) {
+    if (dirty && !window.confirm("You have unsaved changes. Leave this step without saving?")) {
+      e.preventDefault();
+    }
+  }
+
   return (
     <nav aria-label="Event setup steps" className="mb-5">
       <ol className="grid gap-2 sm:grid-cols-5">
@@ -76,7 +82,7 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
           return (
             <li key={step} aria-current={active ? "step" : undefined}>
               {target ? (
-                <Link to={target} className={cardClass}>
+                <Link to={target} onClick={active ? undefined : confirmLeave} className={cardClass}>
                   <span className="block text-[10px] uppercase tracking-wider">
                     Step {stepNumber}
                   </span>
@@ -100,6 +106,48 @@ export function WorkflowSteps({ activeStep = 1, eventId = null }) {
         </p>
       )}
     </nav>
+  );
+}
+
+export function EventStepFooter({
+  eventId,
+  prevTo = null,
+  prevLabel = "",
+  nextTo = null,
+  nextLabel = "",
+  dirty = false,
+}) {
+  function confirmLeave(e) {
+    if (dirty && !window.confirm("You have unsaved changes. Leave this step without saving?")) {
+      e.preventDefault();
+    }
+  }
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to="/events" onClick={confirmLeave} className="btn btn-secondary">
+          Back to Events
+        </Link>
+        {eventId && (
+          <Link to={`/events/${eventId}/manage`} onClick={confirmLeave} className="btn btn-secondary">
+            Manage Event
+          </Link>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {prevTo && (
+          <Link to={prevTo} onClick={confirmLeave} className="btn btn-secondary">
+            ← {prevLabel}
+          </Link>
+        )}
+        {nextTo && (
+          <Link to={nextTo} onClick={confirmLeave} className="btn btn-primary">
+            {nextLabel} →
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -207,6 +255,122 @@ function ImagePicker({
   );
 }
 
+function EventActionMenu({ ev, onCopy, copied }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const isTakenDown = ev.status === "taken_down" || ev.moderated_by_admin;
+  const isPublished = ev.status === "published" && !isTakenDown;
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <Button
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        More ▾
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute bottom-full right-0 z-30 mb-1.5 w-52 rounded-xl border border-border bg-white p-1.5 text-sm shadow-lg"
+        >
+          <Link
+            role="menuitem"
+            to={`/events/${ev.id}/landing-page`}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+          >
+            Landing Page Builder
+          </Link>
+          <Link
+            role="menuitem"
+            to={`/events/${ev.id}/preview`}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+          >
+            Preview Landing Page
+          </Link>
+          <Link
+            role="menuitem"
+            to={`/events/${ev.id}/registration-form`}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+          >
+            Registration Form
+          </Link>
+          <Link
+            role="menuitem"
+            to={`/events/${ev.id}/tickets`}
+            onClick={() => setOpen(false)}
+            className="block rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+          >
+            Tickets &amp; Capacity
+          </Link>
+          {isTakenDown ? (
+            <div className="mt-1 border-t border-border px-3 py-2 text-[11px] font-medium text-red-700">
+              Taken down by admin — cannot publish
+            </div>
+          ) : (
+            <Link
+              role="menuitem"
+              to={`/events/${ev.id}/publish`}
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+            >
+              {isPublished ? "Publishing Controls" : "Publish Event"}
+            </Link>
+          )}
+          {isPublished && ev.slug && (
+            <div className="mt-1 border-t border-border pt-1">
+              <Link
+                role="menuitem"
+                to={`/event/${ev.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => setOpen(false)}
+                className="block rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-teal-50"
+              >
+                Open Public Event
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onCopy(ev);
+                  setOpen(false);
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-ink hover:bg-canvas hover:text-primary"
+              >
+                {copied ? "Copied Public URL" : "Copy Public URL"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function EventsList() {
   const location = useLocation();
   const [search, setSearch] = useState("");
@@ -219,6 +383,7 @@ export function EventsList() {
   const [notice, setNotice] = useState(location.state?.notice || "");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [copiedId, setCopiedId] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -254,6 +419,19 @@ export function EventsList() {
   }, [debouncedSearch, statusFilter, attempt]);
 
   const hasFilters = Boolean(search.trim()) || statusFilter !== "all";
+
+  async function copyPublicLink(ev) {
+    if (!ev?.slug) return;
+    const url = `${window.location.origin}/event/${ev.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(ev.id);
+      setNotice(`Copied public link for "${ev.name}".`);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setNotice(`Public link: ${url}`);
+    }
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -315,6 +493,7 @@ export function EventsList() {
           <option value="published">Published</option>
           <option value="closed">Closed</option>
           <option value="cancelled">Cancelled</option>
+          <option value="taken_down">Taken down</option>
         </select>
       </div>
 
@@ -438,39 +617,20 @@ export function EventsList() {
 
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
                     <Link to={`/events/${ev.id}/manage`} className="btn btn-primary">
-                      Manage
+                      Manage Event
                     </Link>
                     <Link to={`/events/${ev.id}`} className="btn btn-secondary">
                       View
-                    </Link>
-                    <Link
-                      to={`/events/${ev.id}/landing-page`}
-                      className="btn btn-secondary"
-                    >
-                      Landing page
-                    </Link>
-                    <Link
-                      to={`/events/${ev.id}/registration-form`}
-                      className="btn btn-secondary"
-                    >
-                      Registration Form
-                    </Link>
-                    <Link
-                      to={`/events/${ev.id}/tickets`}
-                      className="btn btn-secondary"
-                    >
-                      Tickets
-                    </Link>
-                    <Link
-                      to={`/events/${ev.id}/publish`}
-                      className="btn btn-secondary"
-                    >
-                      Publish
                     </Link>
                     <Link to={`/events/${ev.id}/edit`} className="btn btn-secondary">
                       <Icon name="edit" size={15} />
                       Edit
                     </Link>
+                    <EventActionMenu
+                      ev={ev}
+                      onCopy={copyPublicLink}
+                      copied={copiedId === ev.id}
+                    />
                     <Button onClick={() => setPendingDelete(ev)}>
                       <Icon name="trash" size={15} />
                       Delete
@@ -558,7 +718,7 @@ export function EventDetails() {
   return (
     <>
       <PageHeading
-        label={`${event.category} · ${event.status}`}
+        label={`${event.category} · ${event.status.replaceAll("_", " ")}`}
         title={event.name}
         action={
           <div className="flex flex-wrap gap-2">
@@ -568,18 +728,17 @@ export function EventDetails() {
             <Link to={`/events/${event.id}/manage`} className="btn btn-primary">
               Manage &amp; Participants
             </Link>
-            <Link to={`/events/${event.id}/landing-page`} className="btn btn-secondary">
-              Landing page builder
-            </Link>
-            <Link to={`/events/${event.id}/registration-form`} className="btn btn-secondary">
-              Registration form
-            </Link>
-            <Link to={`/events/${event.id}/tickets`} className="btn btn-secondary">
-              Tickets
-            </Link>
-            <Link to={`/events/${event.id}/publish`} className="btn btn-secondary">
-              Publish
-            </Link>
+            {event.status === "published" && !event.moderated_by_admin && event.slug && (
+              <Link
+                to={`/event/${event.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-secondary"
+              >
+                <Icon name="globe" size={15} />
+                Open Public Event
+              </Link>
+            )}
             <Link to={`/events/${event.id}/edit`} className="btn btn-secondary">
               <Icon name="edit" size={15} />
               Edit event
@@ -591,7 +750,7 @@ export function EventDetails() {
           </div>
         }
       >
-        Event details are saved. Customize the event landing page or continue editing details.
+        Event details are saved. Use the workflow steps below to build your landing page, form, tickets, or publish.
       </PageHeading>
 
       <WorkflowSteps activeStep={1} eventId={event.id} />
@@ -752,6 +911,7 @@ export function EventForm() {
   const [logoPreview, setLogoPreview] = useState("");
   const [loading, setLoading] = useState(isEdit);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -828,8 +988,21 @@ export function EventForm() {
     if (error) errorRef.current?.focus();
   }, [error]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    function onBeforeUnload(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
   function updateField(field) {
-    return (e) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
+    return (e) => {
+      setDirty(true);
+      setValues((prev) => ({ ...prev, [field]: e.target.value }));
+    };
   }
 
   function handleFile(setter, label, removeSetter) {
@@ -839,7 +1012,10 @@ export function EventForm() {
       e.target.setCustomValidity(problem);
       setError(problem);
       setter(problem ? null : selected || null);
-      if (selected && !problem) removeSetter(false);
+      if (selected && !problem) {
+        removeSetter(false);
+        setDirty(true);
+      }
     };
   }
 
@@ -895,9 +1071,11 @@ export function EventForm() {
     try {
       if (isEdit) {
         await api.put(`/events/${eventId}`, body);
+        setDirty(false);
         navigate(`/events/${eventId}`, { replace: true });
       } else {
         await api.post("/events", body);
+        setDirty(false);
         navigate("/events", {
           replace: true,
           state: { notice: "Event saved as draft." },
@@ -932,7 +1110,7 @@ export function EventForm() {
         Complete Step 1 (Event Details). After saving as draft, Steps 2–5 (Landing Page, Registration Form, Tickets, Publish) unlock for your event.
       </PageHeading>
 
-      <WorkflowSteps activeStep={1} eventId={eventId} />
+      <WorkflowSteps activeStep={1} eventId={eventId} dirty={dirty} />
 
       <Card className="p-5 sm:p-8">
         <form className="grid gap-6" onSubmit={submit}>
@@ -1210,11 +1388,19 @@ export function EventForm() {
                 "Save as Draft"
               )}
             </Button>
-            <Link to="/events" className="btn btn-secondary min-h-11">
+            <Link to={isEdit ? `/events/${eventId}` : "/events"} className="btn btn-secondary min-h-11">
               Cancel
             </Link>
           </div>
         </form>
+        {isEdit && (
+          <EventStepFooter
+            eventId={eventId}
+            nextTo={`/events/${eventId}/landing-page`}
+            nextLabel="Next: Landing Page"
+            dirty={dirty}
+          />
+        )}
       </Card>
     </>
   );

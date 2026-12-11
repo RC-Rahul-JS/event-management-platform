@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Button } from "./components/Button";
 import { Icon } from "./components/Icon";
 import { Card, ErrorMessage, Loading, PageHeading } from "./components/UI";
-import { WorkflowSteps } from "./EventPages";
+import { EventStepFooter, WorkflowSteps } from "./EventPages";
 import { api } from "./lib/api";
 
 function errorMessage(err, fallback) {
@@ -90,7 +90,8 @@ export function PublishPage() {
     typeof window !== "undefined"
       ? `${window.location.origin}${public_path}`
       : public_path;
-  const isPublished = event.status === "published";
+  const isTakenDown = event.status === "taken_down" || Boolean(event.moderated_by_admin);
+  const isPublished = event.status === "published" && !isTakenDown;
 
   return (
     <>
@@ -106,7 +107,7 @@ export function PublishPage() {
               <Icon name="eye" size={15} />
               Preview Event
             </Link>
-            {isPublished ? (
+            {isTakenDown ? null : isPublished ? (
               <Link to={public_path} className="btn btn-primary">
                 <Icon name="globe" size={15} />
                 Open Public Page
@@ -228,16 +229,20 @@ export function PublishPage() {
                 {fullUrl}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button onClick={copyPublicUrl}>
-                  {copied ? "Copied URL" : "Copy URL"}
-                </Button>
+                {!isTakenDown && (
+                  <Button onClick={copyPublicUrl}>
+                    {copied ? "Copied URL" : "Copy URL"}
+                  </Button>
+                )}
                 {isPublished ? (
                   <Link to={public_path} className="btn btn-secondary">
                     Open Public Page
                   </Link>
                 ) : (
                   <span className="self-center text-xs text-muted">
-                    Publish to activate public link
+                    {isTakenDown
+                      ? "Public URL disabled by platform moderation"
+                      : "Publish to activate public link"}
                   </span>
                 )}
               </div>
@@ -245,7 +250,11 @@ export function PublishPage() {
           </dl>
 
           <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-4">
-            {event.status === "cancelled" ? (
+            {isTakenDown ? (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                This event has been taken down by a platform administrator and cannot be published until restored.
+              </p>
+            ) : event.status === "cancelled" ? (
               <p className="text-xs font-medium text-amber-900">
                 This event is cancelled. Existing participant records stay accessible in Event Management.
               </p>
@@ -303,6 +312,12 @@ export function PublishPage() {
           </div>
         </Card>
       </div>
+
+      <EventStepFooter
+        eventId={eventId}
+        prevTo={`/events/${eventId}/tickets`}
+        prevLabel="Previous: Tickets"
+      />
     </>
   );
 }

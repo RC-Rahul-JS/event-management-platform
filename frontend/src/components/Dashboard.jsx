@@ -252,16 +252,22 @@ export function Dashboard() {
                     className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3 text-sm last:border-b-0"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-ink">
+                      <Link
+                        to={`/events/${item.event_id}/manage`}
+                        className="block truncate font-semibold text-ink hover:text-primary hover:underline"
+                      >
                         {item.participant_name || item.participant_email || item.registration_id}
-                      </p>
+                      </Link>
                       <p className="truncate text-xs text-muted">
                         {item.event_name} · {item.ticket_category_name}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                    <Link
+                      to={`/events/${item.event_id}/manage`}
+                      className="shrink-0 rounded-full bg-teal-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-primary hover:bg-teal-100"
+                    >
                       {item.registration_id}
-                    </span>
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -26,9 +26,9 @@ function pageTitle(pathname) {
   return "Dashboard";
 }
 
-function Navigation({ close }) {
+function Navigation({ close, org, onLogout, busy }) {
   return (
-    <>
+    <div className="flex h-full flex-col overflow-y-auto py-6">
       <div className="px-5 pb-6">
         <Brand />
       </div>
@@ -57,14 +57,40 @@ function Navigation({ close }) {
           </NavLink>
         </div>
       </nav>
-    </>
+      {org && (
+        <div className="mt-3 border-t border-border px-3 pt-3">
+          <div className="mb-2 flex items-center gap-2.5 px-3">
+            <img
+              src={`/api/organizations/${org.id}/logo`}
+              alt=""
+              className="h-7 w-7 shrink-0 rounded border border-border object-contain"
+            />
+            <span className="truncate text-xs font-medium text-muted">
+              {org.name}
+            </span>
+          </div>
+          <Button
+            className="w-full justify-start"
+            aria-label="Sign out"
+            disabled={busy}
+            onClick={() => {
+              if (close) close();
+              onLogout();
+            }}
+          >
+            <Icon name="logout" size={15} />
+            <span>{busy ? "Signing out…" : "Sign out"}</span>
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
-export function Sidebar({ dialog }) {
+export function Sidebar({ dialog, org, onLogout, busy }) {
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-white py-6 lg:flex">
-        <Navigation />
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-white lg:flex">
+        <Navigation org={org} onLogout={onLogout} busy={busy} />
       </aside>
       <dialog
         ref={dialog}
@@ -74,7 +100,7 @@ export function Sidebar({ dialog }) {
           if (e.target === dialog.current) dialog.current.close();
         }}
       >
-        <div className="flex h-full flex-col bg-white py-6">
+        <div className="relative h-full bg-white">
           <button
             aria-label="Close navigation"
             className="absolute right-3 top-5 p-2"
@@ -82,13 +108,18 @@ export function Sidebar({ dialog }) {
           >
             <Icon name="close" />
           </button>
-          <Navigation close={() => dialog.current.close()} />
+          <Navigation
+            close={() => dialog.current.close()}
+            org={org}
+            onLogout={onLogout}
+            busy={busy}
+          />
         </div>
       </dialog>
     </>
   );
 }
-function Header({ org, title, onMenu, onLogout, busy }) {
+function Header({ org, title, onMenu }) {
   return (
     <header className="flex min-h-16 items-center gap-3 border-b border-border bg-white px-4 sm:px-7">
       <button
@@ -112,20 +143,9 @@ function Header({ org, title, onMenu, onLogout, busy }) {
               alt=""
               className="h-8 w-8 rounded-md border border-border object-contain"
             />
-            <span className="hidden max-w-40 truncate text-sm font-medium sm:block">
+            <span className="hidden max-w-48 truncate text-sm font-medium sm:block">
               {org.name}
             </span>
-            <Button
-              className="ml-1"
-              aria-label="Sign out"
-              disabled={busy}
-              onClick={onLogout}
-            >
-              <Icon name="logout" size={15} />
-              <span className="hidden sm:inline">
-                {busy ? "Signing out…" : "Sign out"}
-              </span>
-            </Button>
           </>
         ) : (
           <Link to="/login" className="account-link">
@@ -181,18 +201,16 @@ export function Workspace() {
     }
   }
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <a className="skip" href="#workspace-content">
         Skip to content
       </a>
-      <Sidebar dialog={dialog} />
+      <Sidebar dialog={dialog} org={org} onLogout={logout} busy={busy} />
       <div className="min-w-0">
         <Header
           org={org}
           title={pageTitle(pathname)}
           onMenu={() => dialog.current.showModal()}
-          onLogout={logout}
-          busy={busy}
         />
         <main
           id="workspace-content"

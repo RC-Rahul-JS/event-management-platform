@@ -11,7 +11,7 @@ import {
 import { Input } from "./components/FormFields";
 import { Icon } from "./components/Icon";
 import { Card, ErrorMessage, Loading, PageHeading } from "./components/UI";
-import { WorkflowSteps } from "./EventPages";
+import { EventStepFooter, WorkflowSteps } from "./EventPages";
 import { api } from "./lib/api";
 
 function newFieldId() {
@@ -103,6 +103,16 @@ export function RegistrationFormBuilder() {
       active = false;
     };
   }, [eventId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    function onBeforeUnload(e) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   function updateFields(next) {
     setFields(next);
@@ -237,6 +247,17 @@ export function RegistrationFormBuilder() {
                 Unsaved changes
               </span>
             )}
+            <Link
+              to={`/events/${eventId}/landing-page`}
+              onClick={(e) => {
+                if (dirty && !window.confirm("You have unsaved changes. Leave this step without saving?")) {
+                  e.preventDefault();
+                }
+              }}
+              className="btn btn-secondary"
+            >
+              ← Landing Page
+            </Link>
             <Link to={`/events/${eventId}/preview`} className="btn btn-secondary">
               <Icon name="eye" size={15} />
               Page Preview
@@ -253,7 +274,7 @@ export function RegistrationFormBuilder() {
         Design the participant signup fields for this event. Field changes update the live preview immediately.
       </PageHeading>
 
-      <WorkflowSteps activeStep={3} eventId={eventId} />
+      <WorkflowSteps activeStep={3} eventId={eventId} dirty={dirty} />
 
       {notice && (
         <p
@@ -528,6 +549,15 @@ export function RegistrationFormBuilder() {
           />
         </Card>
       </div>
+
+      <EventStepFooter
+        eventId={eventId}
+        prevTo={`/events/${eventId}/landing-page`}
+        prevLabel="Previous: Landing Page"
+        nextTo={`/events/${eventId}/tickets`}
+        nextLabel="Next: Tickets"
+        dirty={dirty}
+      />
     </>
   );
 }

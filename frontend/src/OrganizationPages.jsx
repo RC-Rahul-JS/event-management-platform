@@ -277,14 +277,14 @@ export function AccountForm({ register = false }) {
                 className="account-link"
                 to={register ? "/login" : "/register"}
               >
-                {register ? "Sign in" : "Register your organization"}
+                {register ? "Sign in" : "Create Organization Account"}
               </Link>
             </p>
             {!register && (
               <p className="mt-2 text-center text-xs text-muted">
                 Platform moderator?{" "}
                 <Link className="account-link text-xs" to="/admin/login">
-                  Administrator sign in
+                  Administrator Login
                 </Link>
               </p>
             )}

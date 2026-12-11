@@ -246,7 +246,7 @@ function ParticipantModal({ eventId, detail, loading, error, onClose }) {
             </h2>
           </div>
           <Button onClick={onClose} aria-label="Close details">
-            Close
+            Back to Participants
           </Button>
         </div>
 
@@ -542,25 +542,29 @@ export function EventManagementPage() {
   const exportQuery = exportParams.toString();
   const exportUrl = `/api/events/${eventId}/participants/export${exportQuery ? `?${exportQuery}` : ""}`;
   const hasActiveFilters = Boolean(search.trim() || categoryId || regDate);
+  const isTakenDown = event.status === "taken_down" || Boolean(event.moderated_by_admin);
 
   return (
     <>
       <PageHeading
-        label={`Event Management · ${event.status}`}
+        label={`Event Management · ${event.status.replaceAll("_", " ")}`}
         title={event.name}
         action={
           <div className="flex flex-wrap gap-2">
-            {event.status === "published" ? (
+            <Link to="/events" className="btn btn-secondary">
+              Back to Events
+            </Link>
+            {event.status === "published" && !isTakenDown ? (
               <Link to={public_path} className="btn btn-secondary">
                 <Icon name="globe" size={15} />
                 View Public Event
               </Link>
-            ) : (
+            ) : !isTakenDown ? (
               <Link to={`/events/${eventId}/preview`} className="btn btn-secondary">
                 <Icon name="eye" size={15} />
                 Preview Draft
               </Link>
-            )}
+            ) : null}
             <a href={exportUrl} download className="btn btn-primary">
               Export CSV
             </a>
@@ -746,7 +750,12 @@ export function EventManagementPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-            {event.status === "draft" && (
+            {isTakenDown && (
+              <p className="w-full rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                Taken down by platform administrator — cannot be published or opened publicly.
+              </p>
+            )}
+            {event.status === "draft" && !isTakenDown && (
               <Button
                 variant="primary"
                 disabled={actionBusy}
