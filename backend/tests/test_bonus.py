@@ -480,13 +480,50 @@ def test_file_download_csv_chart_and_admin_moderation(workspace):
     )
     dash = client.get("/api/admin/dashboard").json()
     assert dash["total_organizations"] == 1
+    assert dash["active_organizations"] == 1
+    assert dash["inactive_organizations"] == 0
     assert dash["total_events"] == 1
+    assert dash["published_events"] == 1
     assert dash["total_registrations"] == 1
+    assert len(dash["recent_organizations"]) == 1
+    assert len(dash["recent_events"]) == 1
+
+    # Admin organization filters, details, and logo without leaking PII or secrets
+    filtered_orgs = client.get(
+        "/api/admin/organizations", params={"search": "owner", "status": "active"}
+    ).json()
+    assert len(filtered_orgs) == 1
+    assert filtered_orgs[0]["registrations_count"] == 1
+    org_detail = client.get(f"/api/admin/organizations/{filtered_orgs[0]['id']}").json()
+    assert "password_hash" not in org_detail
+    assert len(org_detail["events"]) == 1
+    assert (
+        client.get(
+            f"/api/admin/organizations/{filtered_orgs[0]['id']}/logo"
+        ).status_code
+        == 200
+    )
+
+    # Admin event search/filters and details without leaking participant PII
+    filtered_evs = client.get(
+        "/api/admin/events",
+        params={"search": "summit", "status": "published", "moderation": "normal"},
+    ).json()
+    assert len(filtered_evs) == 1
+    assert filtered_evs[0]["public_available"] is True
+    ev_detail = client.get(f"/api/admin/events/{eid}").json()
+    assert ev_detail["registrations_count"] == 1
+    assert "bob@example.com" not in json.dumps(ev_detail)
 
     # Admin takes down the event -> public access hidden + organizer cannot republish
     td = client.post(f"/api/admin/events/{eid}/takedown")
     assert td.status_code == 200
     assert td.json()["status"] == "taken_down"
+    assert td.json()["public_available"] is False
+    assert (
+        len(client.get("/api/admin/events", params={"moderation": "taken_down"}).json())
+        == 1
+    )
     assert client.get(f"/api/public/events/{slug}").status_code == 404
     assert client.post(f"/api/events/{eid}/publish").status_code == 403
 

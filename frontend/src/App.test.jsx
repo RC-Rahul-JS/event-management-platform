@@ -950,14 +950,76 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
         data: {
           total_organizations: 2,
           active_organizations: 1,
+          inactive_organizations: 1,
           total_events: 4,
           published_events: 2,
+          draft_events: 1,
+          closed_events: 1,
+          cancelled_events: 0,
           taken_down_events: 0,
           total_registrations: 12,
+          recent_organizations: [
+            {
+              id: 5,
+              name: "Drama club",
+              email: "club@example.com",
+              phone: "+91 98765 43210",
+              has_logo: false,
+              is_active: orgActive,
+              events_count: 2,
+              published_events_count: 1,
+              registrations_count: 4,
+            },
+          ],
+          recent_events: [
+            {
+              id: 11,
+              name: "Spring Showcase",
+              slug: "spring-showcase",
+              organization_id: 5,
+              organization_name: "Drama club",
+              organization_active: true,
+              category: "Cultural",
+              event_date: "2026-12-20",
+              status: eventMod ? "taken_down" : "published",
+              moderated_by_admin: eventMod,
+              public_available: !eventMod,
+              public_path: "/event/spring-showcase",
+              registrations_count: 4,
+            },
+          ],
         },
       };
     }
-    if (path === "/admin/organizations") {
+    if (path.startsWith("/admin/organizations/5")) {
+      return {
+        data: {
+          id: 5,
+          name: "Drama club",
+          email: "club@example.com",
+          phone: "+91 98765 43210",
+          description: "Campus theater group",
+          has_logo: false,
+          is_active: orgActive,
+          events_count: 2,
+          published_events_count: 1,
+          registrations_count: 4,
+          events: [
+            {
+              id: 11,
+              name: "Spring Showcase",
+              slug: "spring-showcase",
+              category: "Cultural",
+              event_date: "2026-12-20",
+              status: "published",
+              moderated_by_admin: false,
+              registrations_count: 4,
+            },
+          ],
+        },
+      };
+    }
+    if (path.startsWith("/admin/organizations")) {
       return {
         data: [
           {
@@ -965,13 +1027,46 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
             name: "Drama club",
             email: "club@example.com",
             phone: "+91 98765 43210",
+            has_logo: false,
             is_active: orgActive,
             events_count: 2,
+            published_events_count: 1,
+            registrations_count: 4,
           },
         ],
       };
     }
-    if (path === "/admin/events") {
+    if (path.startsWith("/admin/events/11")) {
+      return {
+        data: {
+          id: 11,
+          name: "Spring Showcase",
+          slug: "spring-showcase",
+          organization_id: 5,
+          organization_name: "Drama club",
+          organization_active: true,
+          category: "Cultural",
+          event_date: "2026-12-20",
+          start_time: "18:00",
+          end_time: "20:00",
+          event_type: "offline",
+          venue: "Main Hall",
+          description: "Live performance",
+          organizer_name: "Drama club",
+          contact_email: "club@example.com",
+          contact_phone: "+91 98765 43210",
+          max_registrations: 100,
+          registration_closed: false,
+          status: eventMod ? "taken_down" : "published",
+          moderated_by_admin: eventMod,
+          public_available: !eventMod,
+          public_path: "/event/spring-showcase",
+          registrations_count: 4,
+          categories: [{ id: 1, name: "General", capacity: 100, registered_count: 4 }],
+        },
+      };
+    }
+    if (path.startsWith("/admin/events")) {
       return {
         data: [
           {
@@ -985,6 +1080,8 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
             event_date: "2026-12-20",
             status: eventMod ? "taken_down" : "published",
             moderated_by_admin: eventMod,
+            public_available: !eventMod,
+            public_path: "/event/spring-showcase",
             registrations_count: 4,
           },
         ],
@@ -1004,8 +1101,11 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
           name: "Drama club",
           email: "club@example.com",
           phone: "+91 98765 43210",
+          has_logo: false,
           is_active: false,
           events_count: 2,
+          published_events_count: 1,
+          registrations_count: 4,
         },
       };
     }
@@ -1023,6 +1123,8 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
           event_date: "2026-12-20",
           status: "taken_down",
           moderated_by_admin: true,
+          public_available: false,
+          public_path: "/event/spring-showcase",
           registrations_count: 4,
         },
       };
@@ -1039,10 +1141,18 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
   });
   fireEvent.click(screen.getByRole("button", { name: "Sign in to Admin" }));
   expect(await screen.findByText("Platform Administration")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Organization status breakdown" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Event status breakdown" })).toBeTruthy();
+  expect(screen.getByText("Recent Organizations")).toBeTruthy();
+  expect(screen.getByText("Recent Events")).toBeTruthy();
   expect(screen.getByText("12")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("link", { name: "Manage Organizations" }));
   expect(await screen.findByText("Organization Management")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "View Details" }));
+  expect(await screen.findByText("Campus theater group")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close organization details" }));
+
   fireEvent.click(screen.getByRole("button", { name: "Deactivate" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm deactivate" }));
   expect(await screen.findByText("Deactivated")).toBeTruthy();
@@ -1050,8 +1160,49 @@ it("renders admin login, dashboard, organization deactivation, and event takedow
 
   fireEvent.click(screen.getByRole("link", { name: "Events" }));
   expect(await screen.findByText("Platform Event Moderation")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "View Details" }));
+  expect(await screen.findByText("Event Moderation Review")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close event details" }));
+
   fireEvent.click(screen.getByRole("button", { name: "Take Down" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm take down" }));
-  expect(await screen.findByText(/Taken down/)).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toContain("Taken down");
   expect(post).toHaveBeenCalledWith("/admin/events/11/takedown");
+});
+
+it("shows status-aware More menu actions in My Events and hides publish controls on taken-down events", async () => {
+  const pubEvent = {
+    ...sampleDashboard.upcoming_events[0],
+    id: 21,
+    name: "Open Summit",
+    slug: "open-summit",
+    status: "published",
+    moderated_by_admin: false,
+  };
+  const modEvent = {
+    ...sampleDashboard.upcoming_events[0],
+    id: 22,
+    name: "Flagged Event",
+    slug: "flagged-event",
+    status: "taken_down",
+    moderated_by_admin: true,
+  };
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/auth/me") return { data: sampleOrg };
+    if (path.startsWith("/events")) return { data: [pubEvent, modEvent] };
+    return { data: {} };
+  });
+
+  visit("/events");
+  expect(await screen.findByText("Open Summit")).toBeTruthy();
+
+  const moreButtons = screen.getAllByRole("button", { name: /More/ });
+  fireEvent.click(moreButtons[0]);
+  expect(screen.getByRole("menuitem", { name: "Open Public Event" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "Publishing Controls" })).toBeTruthy();
+  fireEvent.click(moreButtons[0]);
+
+  fireEvent.click(moreButtons[1]);
+  expect(screen.getByText("Taken down by admin — cannot publish")).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Open Public Event" })).toBeNull();
 });
