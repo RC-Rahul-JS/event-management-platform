@@ -1,145 +1,157 @@
 # EventFlow
 
-An organizer can build an event page and registration form, publish a free event and manage its participants. Visitors register without an account.
+The detailed five-minute walkthrough script is available in [docs/demo/VIDEO_SCRIPT_5_MINUTES.md](docs/demo/VIDEO_SCRIPT_5_MINUTES.md). It includes the exact demo data, page order, narration and SMTP check.
 
-**[Watch or download the 3-minute 12-second walkthrough](https://raw.githubusercontent.com/RC-Rahul-JS/event-management-platform/main/docs/demo/EventFlow-demo.mp4)** · [Video file in this repository](docs/demo/EventFlow-demo.mp4) · [Assignment checklist and test history](docs/REQUIREMENTS.md) · [Navigation and access audit](docs/qa/NAVIGATION_AND_ACCESS_AUDIT.md)
+**Build a public event page, collect free registrations and manage attendance from one workspace.** Organizations choose what visitors see and which questions they answer. Visitors can register without creating an account.
 
-## What to review
+[Watch the walkthrough · 3 min 12 sec](https://raw.githubusercontent.com/RC-Rahul-JS/event-management-platform/main/docs/demo/EventFlow-demo.mp4) · [Download the MP4](docs/demo/EventFlow-demo.mp4) · [Local setup](#local-setup) · [Test accounts](#test-accounts) · [Verification](#verification)
 
-| Workflow | Included |
+![Campus Tech Fest public page with venue, highlights and a free registration link](docs/images/public.png)
+
+## Try the organizer-to-visitor workflow
+
+| Step | What to try | What to check |
+|---|---|---|
+| 1. Create a draft | Register an organization, sign in and choose **Create Event**. Enter the event details, upload a banner and logo, then save. | The draft belongs to the signed-in organization. |
+| 2. Design the page | Choose Conference or Minimal, edit the heading, add an FAQ, reorder sections and preview the result. | The editor and preview use the same page configuration. |
+| 3. Build the form | Keep **Email** required. Add a required **College** dropdown with two choices. | Preview validation catches missing answers without creating a registration. |
+| 4. Set capacity | Add a free **Student Pass** with two places. Set the event limit to two and choose a registration window that includes today. | The publish screen checks event details, landing page, form, tickets and dates. |
+| 5. Publish | Copy the public URL and open it in a private browser window. | A visitor can choose a pass and register without an organizer session. |
+| 6. Check the result | Download the QR ticket, then return to **Manage & Participants**, search for the visitor and export the filtered CSV. | The dashboard shows one registration and one remaining seat. Participant details retain the submitted college. |
+
+| Landing page editor | Organizer dashboard |
 |---|---|
-| Organization workspace | Signup with a logo, login/logout, organization dashboard, upcoming and past events, recent registrations, event creation and editing |
-| Landing page builder | Editable sections, banners, highlights, fonts and colors, previews, two templates, drag-and-drop and keyboard-friendly ordering |
-| Registration form builder | All nine core input types, required fields, choice lists, custom length/range rules and private file fields |
-| Publishing and registration | Readable public links, free categories, per-category and event-wide limits, registration windows, automatic closure, confirmation page, SMTP and downloadable QR PDF |
-| Participant management | Stats, daily chart, participant details, search, category/date filters, filtered CSV, cancellation and publication controls |
-| Platform administration | Separate admin login, platform dashboard charts & recent tables, organization search/filters/details & activation/deactivation, event search/filters/details, takedown & restore |
+| [![Editor and live preview](docs/images/builder.png)](docs/images/builder.png) | [![Capacity, registrations by day and category breakdown](docs/images/manage.png)](docs/images/manage.png) |
 
-### Reviewer accounts
+See the [complete feature checklist](docs/REQUIREMENTS.md) for all nine core modules, the admin panel and the UI review. The examples use fictional records. The included video shows the core workflow. The current interface also includes status-aware event actions and administrator search and moderation tools.
 
-After starting the local backend and applying all schema files below, open a second PowerShell in **backend**:
+## Local setup
 
-```powershell
-.\.venv\Scripts\python.exe -m app.reviewer_setup
-```
+Use Windows PowerShell, Node.js 22.12 or later, Python 3.13 and MySQL 8 with its command-line client. Run commands from the repository root unless a different folder is shown. A running MySQL server is required.
 
-Choose two local test passwords when prompted. The command creates the accounts below in your local database. It refuses to replace an existing account. No shared administrator password is published.
+### 1. Prepare an empty database
 
-| Role | Login page | Test email | Password |
-|---|---|---|---|
-| Organizer | /login | organizer.reviewer@example.com | First password chosen in local setup |
-| Platform admin | /admin/login | admin.reviewer@example.com | Second password chosen in local setup |
+For an existing EventFlow installation, keep its accounts and apply **only missing SQL files**. Files 005 and 007 alter existing tables and will fail if their columns are already present.
 
-For the full assignment flow, start on /register instead. Create an event, customize its landing page and form, add a free ticket category, publish it, and open the public link in an incognito window. Register as a visitor, then return to the organizer's management screen to inspect the saved answers and export the filtered CSV.
-
-## Run on Windows
-
-Use PowerShell, Node 22.12 or later, Python 3.13 and MySQL Community Server 8.0 or 8.4 with the command-line client. Select a local TCP connection on port 3306 during MySQL setup and keep the administrator password. Workbench alone does not run a database server.
-
-### 1. Create the database and application account
-
-Start the configured MySQL Windows service if it is stopped. Use an administrator PowerShell for service control. The default service for MySQL 8.0 is commonly MySQL80. Discover the actual name before starting it.
+For a new installation, adjust the client path if necessary and open MySQL.
 
 ```powershell
-Get-Service -Name 'MySQL*'
-# If the installed service is MySQL80 and is stopped:
-Start-Service MySQL80
+$mysql = "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe"
+& $mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
 ```
 
-Open the SQL client. Adjust the installation directory for MySQL 8.4 or a custom path.
-
-```powershell
-& "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe" --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
-```
-
-At the **mysql>** prompt, run the following once for a new setup. Replace the password placeholder with a unique local password first. A long random alphanumeric password is easy to paste into both SQL and the env file. For an existing account, reuse its actual credentials. The runtime account needs only the listed data privileges. Apply the schema once using an account with CREATE on this database.
+At the MySQL prompt, replace the password placeholder with a unique local password. Use an administrator for schema changes and a separate application account for normal requests.
 
 ```sql
 CREATE DATABASE eventflow CHARACTER SET utf8mb4;
-CREATE USER 'eventflow'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_YOUR_OWN_RANDOM_PASSWORD';
+CREATE USER 'eventflow'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_A_LOCAL_PASSWORD';
 GRANT SELECT, INSERT, UPDATE, DELETE ON eventflow.* TO 'eventflow'@'127.0.0.1';
 EXIT;
 ```
 
-After exiting the MySQL prompt, apply the repeatable schema from the repository root. The command prompts for the schema administrator's password. Skip account creation on an existing setup. Apply files 001 through 007 in order on a fresh local database. Back up an existing installation before applying schema changes.
+In the same PowerShell, run the [seven schema files](backend/sql) in filename order. Stop and inspect any error before retrying a migration.
 
 ```powershell
-$mysql = "$env:ProgramFiles\MySQL\MySQL Server 8.0\bin\mysql.exe"
-foreach ($file in (Get-ChildItem backend/sql/*.sql | Sort-Object Name)) {
-    Get-Content -Raw -Encoding UTF8 $file.FullName | & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u root -p eventflow
-    if ($LASTEXITCODE -ne 0) { throw "Schema setup failed at $($file.Name)" }
-}
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-ChildItem backend/sql/*.sql | Sort-Object Name |
+  ForEach-Object { Get-Content -Raw -Encoding UTF8 $_.FullName } |
+  & $mysql --default-character-set=utf8mb4 -h 127.0.0.1 -P 3306 -u root -p eventflow
+if ($LASTEXITCODE -ne 0) { throw "Check the MySQL schema import before continuing." }
 ```
 
-### 2. Configure and start FastAPI
-
-From the repository root:
+### 2. Start the API
 
 ```powershell
-cd backend
+Set-Location backend
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-Set DB_PASSWORD to the application's actual password. The other defaults are DB_USER=eventflow, DB_NAME=eventflow, DB_HOST=127.0.0.1 and DB_PORT=3306. These settings stay on the server. Never prefix credentials with VITE_ or add .env to Git.
+Set `DB_PASSWORD` to the application password. The [backend example](backend/.env.example) defaults to `eventflow` for both database and username and `127.0.0.1:3306` for MySQL. Leave optional admin and SMTP credentials blank unless you intend to configure them. The next command generates a local signing key only when one is missing.
 
 ```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-# Initialize a private signing key only when no key has been set.
 .\.venv\Scripts\python.exe -c "import secrets; from dotenv import dotenv_values,set_key; dotenv_values('.env').get('JWT_SECRET') or set_key('.env','JWT_SECRET',secrets.token_urlsafe(48))"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-For local HTTP set COOKIE_SECURE=false in backend/.env. Use HTTPS and COOKIE_SECURE=true in production. JWT_SECRET must be a private random value of at least 32 characters. Restart the backend after setting its environment. Changing the signing key invalidates existing sessions.
+Open [API docs](http://127.0.0.1:8000/api/docs) or [database readiness](http://127.0.0.1:8000/api/ready). A healthy database returns `{"status":"ready"}`. If readiness returns 503, check the server, database credentials and backend settings.
 
-Calling the venv interpreter directly avoids changing PowerShell execution policy. If the Python launcher is unavailable, use `python -m venv .venv` with Python 3.13 on PATH.
+### 3. Start the web app
 
-### 3. Start React
-
-Open a second PowerShell at the repository root.
+Open another PowerShell at the repository root.
 
 ```powershell
-cd frontend
+Set-Location frontend
 npm.cmd ci
 npm.cmd run dev
 ```
 
-Open http://localhost:5173/status. The two checks call the real API. To check the database through Vite from another terminal, run `Invoke-RestMethod http://localhost:5173/api/ready`. A working connection returns a status of ready. If readiness returns 503, check the Windows service, host, port, database and application credentials, then restart FastAPI. Liveness at /api/health can succeed while MySQL is unavailable.
+Use the **Local** URL displayed by Vite. On the default port, start at [organization signup](http://localhost:5173/register). Vite forwards `/api` to port 8000. Set `API_PROXY_TARGET` in [frontend/.env](frontend/.env.example) only if the API runs elsewhere. Keep backend secrets out of frontend configuration.
 
+## Test accounts
 
-## Design and data model
-
-React, Vite and Tailwind handle the browser UI. React Router handles navigation and Axios calls the same-origin FastAPI service. SQLAlchemy with PyMySQL connects to MySQL. Relational keys tie registrations to their event and category, JSON stores configurable sections and form answers, and InnoDB row locks let the API enforce capacity when visitors compete for the final seat.
-
-```text
-organizations -> events -> event_landing_pages       (one per event)
-                        -> event_registration_forms  (one per event)
-                        -> ticket_categories
-                        -> registrations -> chosen ticket category
-admins                  (separate platform role)
-```
-
-The SQL definitions are in [backend/sql](backend/sql). A registration snapshots the field labels, options and answers at submission time. Later form edits cannot change its historical record. The backend scopes organizer queries to the authenticated organization. Admin and organizer sessions use separate cookies. Private participant file downloads require owner authorization.
-
-## Email, storage and deployment
-
-Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL, SMTP_USE_TLS and SMTP_USE_SSL in the ignored backend/.env. A sandbox is supported. A missing provider or delivery failure is reported without losing a confirmed registration. The recorded walkthrough used a loopback SMTP capture service and synthetic participant details.
-
-Uploads are stored locally under backend/uploads. A hosted instance needs persistent storage, HTTPS, secure cookies and same-origin /api routing. Only local deployment has been verified for this submission.
-
-## Checks and scope
+To create **local demo accounts** after setup, run this once from the repository root in a separate terminal. The command asks for two different passwords of 10–128 characters, creates both users and refuses to overwrite existing accounts.
 
 ```powershell
-cd backend
-.\.venv\Scripts\python.exe -m ruff check app tests
+Set-Location backend
+.\.venv\Scripts\python.exe -m app.reviewer_setup
+```
+
+| Role | Login path | Email | Password |
+|---|---|---|---|
+| Organizer | `/login` | `organizer.reviewer@example.com` | First password entered during setup |
+| Platform administrator | `/admin/login` | `admin.reviewer@example.com` | Second password entered during setup |
+
+Organizer accounts own their events and registrations. Admins can inspect platform totals, filter organizations and events, deactivate an organization, or take down an event. Deactivation revokes organizer sessions. Restoring a moderated event returns it to draft. Use disposable records to test these actions.
+
+## Design decisions
+
+- **React, JavaScript, Vite and Tailwind** keep the form and page previews interactive with ordinary hooks. React Router handles navigation. Axios uses same-origin requests.
+- **FastAPI, Pydantic and SQLAlchemy** keep validation and authorization in one Python service. The API checks ownership before returning private records, uploads or exports.
+- **MySQL with InnoDB** provides row locking for seat allocation. The registration transaction locks the event and category, checks availability, then saves the entry. A submission key protects retries from consuming an extra seat.
+- **JSON fields** hold configurable sections and form definitions. Each registration saves field labels, types and answers so later edits preserve the original record.
+- **Argon2id and signed JWTs** protect login credentials and sessions. Organizer and admin cookies are separate. Mutating requests require the application’s custom header. Keep the API same-origin.
+- **Local file storage and SMTP** keep development setup small. The API commits a registration before sending its email, so delivery failure does not lose a seat reservation.
+
+### Database relationships
+
+```mermaid
+erDiagram
+    ORGANIZATIONS ||--o{ EVENTS : owns
+    EVENTS ||--o| EVENT_LANDING_PAGES : configures
+    EVENTS ||--o| EVENT_REGISTRATION_FORMS : defines
+    EVENTS ||--o{ TICKET_CATEGORIES : offers
+    EVENTS ||--o{ REGISTRATIONS : receives
+    TICKET_CATEGORIES ||--o{ REGISTRATIONS : classifies
+    ADMINS {
+        int id PK
+        string email UK
+    }
+```
+
+Admin accounts have a separate identity and session lifecycle. See the [SQL schema](backend/sql) for keys, indexes and column definitions.
+
+## Verification
+
+Run these checks from the repository root.
+
+```powershell
+Set-Location backend
 .\.venv\Scripts\python.exe -m pytest -q
-cd ../frontend
+.\.venv\Scripts\python.exe -m ruff check app tests
+Set-Location ../frontend
 npm.cmd run lint
 npm.cmd test
 npm.cmd run build
 ```
 
-The browser walkthrough exercised a real MySQL-backed signup, both builders, two available seats in a free Student Pass category, publication, anonymous registration, SMTP capture, participant details and a filtered CSV download. Most automated API tests use isolated SQLite databases. MySQL-specific verification is recorded in the [checklist](docs/REQUIREMENTS.md).
+The latest checks passed **34 backend tests** and **20 frontend tests**, both linters and the production build. Three backend dependency warnings remain. The automated suite uses isolated test data. The [verification history](docs/REQUIREMENTS.md) distinguishes local MySQL checks from isolated tests. See the [navigation audit](docs/qa/NAVIGATION_AND_ACCESS_AUDIT.md) for role-specific routes.
 
-**Limits and assumptions.** All registrations are free. Payment processing, QR attendance scanning, and multi-member organization team sub-accounts (`organization_members`) are outside the current verified release scope (organization accounts operate as single-owner workspaces to preserve clean compatibility). Closing registration preserves the public page and existing participant data. The demo uses local storage and dates chosen for demonstration; a production deployment needs operational monitoring, backups and request limits. Uploaded evidence, real credentials and local user records are not distributed.
+## Assumptions and limits
+
+- All tickets are free. The QR PDF provides a registration reference. On-site scanning, payments and multi-user organization teams are outside this release.
+- Registration dates use the server’s local clock. Closing registrations leaves the public page visible. Unpublishing hides it.
+- Email delivery requires SMTP configuration in `backend/.env`. Without a host the confirmation screen reports that delivery is unconfigured. The recorded demo used a local SMTP sandbox.
+- Uploads live under `backend/uploads`. Public hosting has not been verified. Use persistent storage, HTTPS, `COOKIE_SECURE=true` and a same-origin `/api` reverse proxy before hosting. Review backup, rate and upload limits before handling real participant data.

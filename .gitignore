@@ -13,3 +13,5 @@ __pycache__/
 .vscode/
 *.log
 backend/uploads/
+# Local QA captures may contain private account and participant details.
+/docs/qa/evidence/

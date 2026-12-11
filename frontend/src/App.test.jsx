@@ -1,8 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { cleanup, configure, render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
 import { api } from "./lib/api";
+
+// Allow route chunks to load on slower machines before an async query gives up.
+configure({ asyncUtilTimeout: 3000 });
 
 afterEach(() => {
   cleanup();
@@ -316,7 +319,7 @@ it("edits landing content, adds and reorders sections, customizes appearance, an
   expect(savedPayload.sections[1].type).toBe("faq");
 });
 
-it("renders full-page owner draft preview with registration integration placeholder", async () => {
+it("guides the organizer to save a form when the draft has none", async () => {
   sessionStorage.clear();
   const previewLanding = {
     ...sampleLanding,
@@ -351,7 +354,7 @@ it("renders full-page owner draft preview with registration integration placehol
     screen.getByRole("heading", { name: "Spring Showcase" }),
   ).toBeTruthy();
   expect(screen.queryByRole("navigation", { name: "Event sections" })).toBeNull();
-  expect(screen.getByText("Registration opens in Phase 05")).toBeTruthy();
+  expect(screen.getByText("Save your registration form to preview it here.")).toBeTruthy();
 
   // FAQ accordion expands second item on click
   const q2Btn = screen.getByRole("button", { name: /Where to check in\?/ });
@@ -441,7 +444,15 @@ it("integrates saved registration form into LandingPageRenderer preview", async 
     await screen.findByRole("button", { name: "Validate Registration Preview" }),
   ).toBeTruthy();
   expect(screen.getByLabelText(/Full Name/)).toBeTruthy();
-  expect(screen.queryByText("Registration opens in Phase 05")).toBeNull();
+  expect(screen.getByText(/Previewing it will not reserve a seat/)).toBeTruthy();
+  const post = vi.spyOn(api, "post");
+  for (const [name, value] of [[/Full Name/, "Asha Demo"], [/Email/, "asha@example.com"], [/Phone/, "2025550135"]]) {
+    fireEvent.change(screen.getByLabelText(name, {selector: "input"}), {target: {value}});
+  }
+  fireEvent.click(screen.getByRole("button", {name: "Validate Registration Preview"}));
+  expect(await screen.findByText(/This preview did not create a registration/)).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.queryByText("Save your registration form to preview it here.")).toBeNull();
 });
 
 it("manages ticket categories, saves capacity settings, and handles publishing controls", async () => {
@@ -830,7 +841,10 @@ it("renders event management statistics, chart, participant search/details, CSV 
   });
 
   visit("/events/11/manage");
-  expect(await screen.findByRole("img", { name: "Registrations over time chart" })).toBeTruthy();
+  const chart = await screen.findByRole("img", { name: "Registrations over time chart" });
+  const ticks = [...chart.querySelectorAll('text[text-anchor="end"]')].map(tick => tick.textContent);
+  expect(ticks.length).toBeGreaterThan(1);
+  expect(new Set(ticks).size).toBe(ticks.length);
   expect(screen.getByText("98")).toBeTruthy();
   expect(screen.getByText("EF-2026-11223344")).toBeTruthy();
 
@@ -881,6 +895,9 @@ it("selects Minimal landing page template and reorders sections with drag-and-dr
   }
 
   fireEvent.click(screen.getByRole("button", { name: /^2\. Sections/ }));
+  const grid = container.querySelector("#lp-register").parentElement;
+  expect(grid.classList.contains("grid-cols-1")).toBe(true);
+  expect(grid.querySelector('[class*="md:col-span-2"]')).toBeNull();
   const draggables = container.querySelectorAll('[draggable="true"]');
   expect(draggables.length).toBeGreaterThanOrEqual(2);
   fireEvent.dragStart(draggables[0], {

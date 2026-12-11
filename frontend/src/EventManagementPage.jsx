@@ -44,6 +44,8 @@ function RegistrationsOverTimeChart({ points = [] }) {
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
   const maxCount = Math.max(1, ...points.map((p) => p.count));
+  // A single registration needs two ticks (0 and 1), not a rounded midpoint.
+  const ticks = maxCount > 1 ? [0, Math.floor(maxCount / 2), maxCount] : [0, 1];
   const stepX = plotW / points.length;
   const barW = Math.min(34, Math.max(10, stepX * 0.56));
 
@@ -65,18 +67,17 @@ function RegistrationsOverTimeChart({ points = [] }) {
         viewBox={`0 0 ${width} ${height}`}
         className="h-56 w-full min-w-[340px]"
       >
-        {[0, 0.5, 1].map((ratio) => {
-          const y = padTop + plotH - ratio * plotH;
-          const tickVal = Math.round(maxCount * ratio);
+        {ticks.map((tickVal) => {
+          const y = padTop + plotH - (tickVal / maxCount) * plotH;
           return (
-            <g key={ratio}>
+            <g key={tickVal}>
               <line
                 x1={padLeft}
                 y1={y}
                 x2={width - padRight}
                 y2={y}
                 stroke="#E2E8F0"
-                strokeDasharray={ratio === 0 ? undefined : "3 3"}
+                strokeDasharray={tickVal === 0 ? undefined : "3 3"}
               />
               <text
                 x={padLeft - 8}
@@ -626,7 +627,7 @@ export function EventManagementPage() {
                 Registrations Over Time
               </h2>
               <p className="text-xs text-muted">
-                Daily confirmed participant registrations from MySQL records.
+                Confirmed registrations by day.
               </p>
             </div>
           </div>

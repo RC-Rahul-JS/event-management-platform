@@ -179,15 +179,13 @@ export function DynamicRegistrationForm({
       return;
     }
     if (publicMode) {
-      const ticketText = selectedTicket ? ` for ${selectedTicket.name} (Free)` : "";
-      setValidBanner(
-        `Your details${ticketText} passed validation. Participant registration submission and confirmation emails open in Phase 06.`,
-      );
+      setValidBanner("");
+      setErrors({ _ticket: "Registration is unavailable. No seat was reserved. Please try again later." });
       return;
     }
     if (previewMode) {
       setValidBanner(
-        "All inputs passed validation (preview only — real submissions open in Phase 06).",
+        "All inputs passed validation. This preview did not create a registration.",
       );
       return;
     }

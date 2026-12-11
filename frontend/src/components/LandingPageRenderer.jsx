@@ -166,7 +166,7 @@ function RenderSection({
 
   if (section.type === "about") {
     return (
-      <section className={`${cardSurface} ${isWide ? "md:col-span-2" : ""}`}>
+      <section className={`${cardSurface} ${isWide ? "col-span-full" : ""}`}>
         <div className={data.image ? "grid items-center gap-4 md:grid-cols-[1.3fr_0.7fr]" : ""}>
           <div>
             <SectionHeading
@@ -194,7 +194,7 @@ function RenderSection({
 
   if (section.type === "schedule") {
     return (
-      <section className={`${cardSurface} md:col-span-2`}>
+      <section className={`${cardSurface} col-span-full`}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
@@ -238,7 +238,7 @@ function RenderSection({
 
   if (section.type === "speakers") {
     return (
-      <section className={`${cardSurface} md:col-span-2`}>
+      <section className={`${cardSurface} col-span-full`}>
         <SectionHeading
           eyebrow={eyebrow}
           title={section.title}
@@ -297,7 +297,7 @@ function RenderSection({
   if (section.type === "sponsors") {
     return (
       <section
-        className="rounded-xl border border-slate-200/80 p-4 sm:p-5 md:col-span-2"
+        className="rounded-xl border border-slate-200/80 p-4 sm:p-5 col-span-full"
         style={{ backgroundColor: `${primaryColor}10` }}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -766,8 +766,8 @@ export function LandingPageRenderer({
         <div
           className={
             isMinimal
-              ? "grid items-start gap-5"
-              : "grid items-start gap-4 md:grid-cols-2"
+              ? "grid grid-cols-1 items-start gap-5"
+              : "grid grid-cols-1 items-start gap-4 md:grid-cols-2"
           }
         >
           {sections.map((section) => (
@@ -785,7 +785,7 @@ export function LandingPageRenderer({
             <section
               id="lp-media"
               aria-label="Event media gallery and video"
-              className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${isMinimal ? "" : "md:col-span-2"}`}
+              className="col-span-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
             >
               <SectionHeading
                 eyebrow="Event Media"
@@ -836,7 +836,7 @@ export function LandingPageRenderer({
           <section
             id="lp-register"
             aria-label={isPublic ? "Event registration" : "Registration preview"}
-            className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:col-span-2"
+            className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm col-span-full"
           >
             <div
               className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-white sm:px-6"
@@ -855,19 +855,10 @@ export function LandingPageRenderer({
                   {isPublic
                     ? availability?.message || "Choose a free ticket category and fill in your registration details."
                     : Array.isArray(registrationFields)
-                      ? "Preview of your event registration form. Live attendee submissions open in Phase 06."
-                      : "Registration form fields and free ticket categories will connect here in upcoming phases."}
+                      ? "Test the form below. Previewing it will not reserve a seat or send an email."
+                      : "Save your registration form to preview it here."}
                 </p>
               </div>
-              {!Array.isArray(registrationFields) && !hasTickets && (
-                <button
-                  type="button"
-                  disabled
-                  className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-white px-4 text-xs font-bold text-slate-900 opacity-90 sm:text-sm"
-                >
-                  Registration opens in Phase 05
-                </button>
-              )}
             </div>
 
             {(hasTickets || Array.isArray(registrationFields) || (isPublic && availability && !canRegister)) && (

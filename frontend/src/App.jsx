@@ -1,11 +1,11 @@
-import { Component, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Link, Route, Routes } from "react-router-dom";
 import { Button } from "./components/Button";
 import { fetchStatus } from "./lib/api";
 
 import { Workspace } from "./components/Workspace";
 import { Dashboard } from "./components/Dashboard";
-import { PageHeading } from "./components/UI";
+import { Loading, PageHeading } from "./components/UI";
 import {
   AdminDashboard,
   AdminEvents,
@@ -15,13 +15,31 @@ import {
 } from "./AdminPages";
 import { AccountForm } from "./OrganizationPages";
 import { ConfirmationPage } from "./ConfirmationPage";
-import { EventManagementPage } from "./EventManagementPage";
 import { EventDetails, EventForm, EventsList } from "./EventPages";
-import { LandingPageBuilder, LandingPagePreview } from "./LandingPagePages";
 import { PublicEventPage } from "./PublicEventPage";
 import { PublishPage } from "./PublishPages";
 import { RegistrationFormBuilder } from "./RegistrationFormPages";
 import { TicketsPage } from "./TicketPages";
+
+// The editor and draft preview share one bundle, loaded only on these routes.
+const LandingPageBuilder = lazy(() =>
+  import("./LandingPagePages").then(module => ({ default: module.LandingPageBuilder })),
+);
+const LandingPagePreview = lazy(() =>
+  import("./LandingPagePages").then(module => ({ default: module.LandingPagePreview })),
+);
+
+const EventManagementPage = lazy(() =>
+  import("./EventManagementPage").then(module => ({ default: module.EventManagementPage })),
+);
+
+function EventScreen({ children }) {
+  return (
+    <Suspense fallback={<div className="p-6"><Loading>Loading event page...</Loading></div>}>
+      {children}
+    </Suspense>
+  );
+}
 
 export function ServiceCard({ name, path, expected }) {
   const [message, setMessage] = useState("");
@@ -97,47 +115,68 @@ export function App() {
   return (
     <ErrorBoundary>
       <Routes>
-        <Route index element={<Navigate to="/dashboard" replace/>}/>
+        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route element={<Workspace />}>
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="events" element={<EventsList />} />
           <Route path="events/new" element={<EventForm key="create" />} />
           <Route path="events/:eventId" element={<EventDetails />} />
-          <Route path="events/:eventId/manage" element={<EventManagementPage />} />
+          <Route
+            path="events/:eventId/manage"
+            element={
+              <EventScreen>
+                <EventManagementPage />
+              </EventScreen>
+            }
+          />
           <Route path="events/:eventId/edit" element={<EventForm key="edit" />} />
-          <Route path="events/:eventId/landing-page" element={<LandingPageBuilder />} />
+          <Route
+            path="events/:eventId/landing-page"
+            element={
+              <EventScreen>
+                <LandingPageBuilder />
+              </EventScreen>
+            }
+          />
           <Route path="events/:eventId/registration-form" element={<RegistrationFormBuilder />} />
           <Route path="events/:eventId/tickets" element={<TicketsPage />} />
           <Route path="events/:eventId/publish" element={<PublishPage />} />
           <Route path="status" element={<Status />} />
         </Route>
-          <Route path="events/:eventId/preview" element={<LandingPagePreview />} />
-          <Route path="event/:slug" element={<PublicEventPage />} />
-          <Route path="registration/:receiptToken" element={<ConfirmationPage />} />
-          <Route path="login" element={<AccountForm key="login" />} />
-          <Route path="register" element={<AccountForm key="register" register />} />
-          <Route path="admin/login" element={<AdminLogin />} />
-          <Route path="admin" element={<AdminWorkspace />}>
-            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<AdminDashboard />} />
-            <Route path="organizations" element={<AdminOrganizations />} />
-            <Route path="events" element={<AdminEvents />} />
-          </Route>
-          <Route
-            path="*"
-            element={
-              <main className="mx-auto max-w-xl px-4 py-16">
-                <div className="panel p-6 sm:p-8">
-                  <PageHeading label="404" title="Page unavailable">
-                    This workspace page does not exist.
-                  </PageHeading>
-                  <Link to="/" className="account-link">
-                    Return to dashboard
-                  </Link>
-                </div>
-              </main>
-            }
-          />
+        <Route
+          path="events/:eventId/preview"
+          element={
+            <EventScreen>
+              <LandingPagePreview />
+            </EventScreen>
+          }
+        />
+        <Route path="event/:slug" element={<PublicEventPage />} />
+        <Route path="registration/:receiptToken" element={<ConfirmationPage />} />
+        <Route path="login" element={<AccountForm key="login" />} />
+        <Route path="register" element={<AccountForm key="register" register />} />
+        <Route path="admin/login" element={<AdminLogin />} />
+        <Route path="admin" element={<AdminWorkspace />}>
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="organizations" element={<AdminOrganizations />} />
+          <Route path="events" element={<AdminEvents />} />
+        </Route>
+        <Route
+          path="*"
+          element={
+            <main className="mx-auto max-w-xl px-4 py-16">
+              <div className="panel p-6 sm:p-8">
+                <PageHeading label="404" title="Page unavailable">
+                  This workspace page does not exist.
+                </PageHeading>
+                <Link to="/" className="account-link">
+                  Return to dashboard
+                </Link>
+              </div>
+            </main>
+          }
+        />
       </Routes>
     </ErrorBoundary>
   );
