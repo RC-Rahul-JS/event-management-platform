@@ -100,3 +100,12 @@ Source: Event Platform Hiring Assignment, 8 December 2026, all six pages. All co
 - The 3:12 narrated and captioned walkthrough is included in docs/demo/EventFlow-demo.mp4. The browser used fictional demo records. No external email was sent.
 - Final automated checks: 34 backend tests and 19 frontend tests passed. Ruff, ESLint and the production build passed. Three non-failing backend dependency warnings remain.
 - Local reviewer accounts can be provisioned with app.reviewer_setup after applying the schema. No real passwords are published. A public app deployment is optional and is not included.
+
+## Admin dashboard & navigation audit (11 December 2026)
+
+- [x] Expanded Admin Overview (`/admin/dashboard`) with 5 real database-driven metric cards, Organization Status Donut Chart, Event Status Bar Chart, Recent Organizations, Recent Events, and mobile `<dialog>` navigation drawer.
+- [x] Upgraded Admin Organizations (`/admin/organizations`) and Admin Events (`/admin/events`) with search, status/moderation filters, secure thumbnail/logo routes, organization/event detail modals (zero participant PII), conditional `Open Public`, and moderation confirmation dialogs.
+- [x] Completed full route and button audit recorded in `docs/qa/NAVIGATION_AND_ACCESS_AUDIT.md`: scrollable sidebars with accessible Sign out buttons, unified status-aware `More ▾` action menu on `My Events`, recent registration links on Dashboard, `EventStepFooter` + unsaved leave guards across Steps 1–5, and explicit `taken_down` controls hiding broken public/publish links.
+- [x] Final automated verification after audit changes: `ruff check` & `ruff format --check` clean, `34` backend Pytest tests passed (3 non-failing deprecation/FPDF warnings), ESLint clean (`0` errors), `20` frontend Vitest tests passed, Vite production build succeeded (`120` modules), and live Vite-proxy → FastAPI → local MySQL E2E admin/moderation verification passed (`CLEANUP_OK orgs=2 events=1`).
+- [ ] Organization Team Access (`organization_members` / multi-member accounts) intentionally deferred per user instruction to keep existing owner accounts and MySQL schema stable prior to submission.
+- [ ] Live Chrome DevTools visual pass pending user enabling `chrome://inspect/#remote-debugging` (`DevToolsActivePort` absent during this run).

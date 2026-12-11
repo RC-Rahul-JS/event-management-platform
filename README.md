@@ -2,7 +2,7 @@
 
 An organizer can build an event page and registration form, publish a free event and manage its participants. Visitors register without an account.
 
-**[Watch or download the 3-minute 12-second walkthrough](https://raw.githubusercontent.com/RC-Rahul-JS/event-management-platform/main/docs/demo/EventFlow-demo.mp4)** ? [Video file in this repository](docs/demo/EventFlow-demo.mp4) ? [Assignment checklist and test history](docs/REQUIREMENTS.md)
+**[Watch or download the 3-minute 12-second walkthrough](https://raw.githubusercontent.com/RC-Rahul-JS/event-management-platform/main/docs/demo/EventFlow-demo.mp4)** · [Video file in this repository](docs/demo/EventFlow-demo.mp4) · [Assignment checklist and test history](docs/REQUIREMENTS.md) · [Navigation and access audit](docs/qa/NAVIGATION_AND_ACCESS_AUDIT.md)
 
 ## What to review
 
@@ -13,7 +13,7 @@ An organizer can build an event page and registration form, publish a free event
 | Registration form builder | All nine core input types, required fields, choice lists, custom length/range rules and private file fields |
 | Publishing and registration | Readable public links, free categories, per-category and event-wide limits, registration windows, automatic closure, confirmation page, SMTP and downloadable QR PDF |
 | Participant management | Stats, daily chart, participant details, search, category/date filters, filtered CSV, cancellation and publication controls |
-| Platform administration | Separate admin login, organization activation/deactivation, platform counts, event takedown and restore |
+| Platform administration | Separate admin login, platform dashboard charts & recent tables, organization search/filters/details & activation/deactivation, event search/filters/details, takedown & restore |
 
 ### Reviewer accounts
 
@@ -142,4 +142,4 @@ npm.cmd run build
 
 The browser walkthrough exercised a real MySQL-backed signup, both builders, two available seats in a free Student Pass category, publication, anonymous registration, SMTP capture, participant details and a filtered CSV download. Most automated API tests use isolated SQLite databases. MySQL-specific verification is recorded in the [checklist](docs/REQUIREMENTS.md).
 
-**Limits and assumptions.** All registrations are free. Payment processing and QR attendance scanning are outside the brief. Closing registration preserves the public page and existing participant data. The demo uses local storage and dates chosen for demonstration; a production deployment needs operational monitoring, backups and request limits. Uploaded evidence, real credentials and local user records are not distributed.
+**Limits and assumptions.** All registrations are free. Payment processing, QR attendance scanning, and multi-member organization team sub-accounts (`organization_members`) are outside the current verified release scope (organization accounts operate as single-owner workspaces to preserve clean compatibility). Closing registration preserves the public page and existing participant data. The demo uses local storage and dates chosen for demonstration; a production deployment needs operational monitoring, backups and request limits. Uploaded evidence, real credentials and local user records are not distributed.
