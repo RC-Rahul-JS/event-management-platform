@@ -2,7 +2,7 @@
 
 **Build a public event page, collect free registrations and manage attendance from one workspace.** Organizations choose what visitors see and which questions they answer. Visitors can register without creating an account.
 
-[Watch the Demo Video on YouTube](https://youtu.be/0hzmu_pseYA) · [Local setup](#local-setup) · [Test accounts](#test-accounts) · [Verification](#verification)
+[Watch the Demo Video on YouTube](https://youtu.be/n8JJwAQrnRE) · [Local setup](#local-setup) · [Test accounts](#test-accounts) · [Verification](#verification)
 
 ![Campus Tech Fest public page with venue, highlights and a free registration link](docs/images/public.png)
 
