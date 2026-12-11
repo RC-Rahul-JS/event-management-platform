@@ -35,4 +35,4 @@ The 8 December 2026 brief defines nine core modules, a bonus admin panel and UI 
 
 ## Reviewer handoff
 
-The [README](../README.md) includes setup, account provisioning, schema, design choices and known limits. The [bundled walkthrough](demo/EventFlow-demo.mp4) covers the main flow with fictional records. Live hosting is optional and has not been verified. Real inbox delivery depends on the configured SMTP provider.
+The [README](../README.md) includes setup, account provisioning, schema, design choices and known limits. The [demo walkthrough video](https://youtu.be/0hzmu_pseYA) covers the main flow with fictional records. Live hosting is optional and has not been verified. Real inbox delivery depends on the configured SMTP provider.

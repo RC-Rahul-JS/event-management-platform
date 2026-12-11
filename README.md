@@ -1,10 +1,8 @@
 # EventFlow
 
-The detailed five-minute walkthrough script is available in [docs/demo/VIDEO_SCRIPT_5_MINUTES.md](docs/demo/VIDEO_SCRIPT_5_MINUTES.md). It includes the exact demo data, page order, narration and SMTP check.
-
 **Build a public event page, collect free registrations and manage attendance from one workspace.** Organizations choose what visitors see and which questions they answer. Visitors can register without creating an account.
 
-[Watch the walkthrough · 3 min 12 sec](https://raw.githubusercontent.com/RC-Rahul-JS/event-management-platform/main/docs/demo/EventFlow-demo.mp4) · [Download the MP4](docs/demo/EventFlow-demo.mp4) · [Local setup](#local-setup) · [Test accounts](#test-accounts) · [Verification](#verification)
+[Watch the Demo Video on YouTube](https://youtu.be/0hzmu_pseYA) · [Local setup](#local-setup) · [Test accounts](#test-accounts) · [Verification](#verification)
 
 ![Campus Tech Fest public page with venue, highlights and a free registration link](docs/images/public.png)
 
